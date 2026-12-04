@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddSingleton<IBankStatementReader, OfxStatementReader>();
 
         services.AddSingleton<ISpreadsheetReader, XlsxReader>();
+        services.AddSingleton<RepFinance.Application.Exports.ISpreadsheetWriter, XlsxWriter>();
 
         return services;
     }
