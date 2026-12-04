@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using RepFinance.Domain.Entities;
+using RepFinance.Domain.Enums;
 
 namespace RepFinance.Infrastructure.Persistence.Configurations;
 
@@ -19,7 +20,9 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.Property(e => e.Description).HasMaxLength(200).IsRequired();
         builder.Property(e => e.Amount).IsRequired();
         builder.Property(e => e.PaidByResidentId);
-        builder.Property(e => e.Source).HasConversion<string>().HasMaxLength(20).IsRequired();
+        // Default for rows created before this column existed: they were all typed by hand.
+        builder.Property(e => e.Source).HasConversion<string>().HasMaxLength(20).IsRequired()
+            .HasDefaultValue(ExpenseSource.Manual);
         builder.Property(e => e.ExternalReference).HasMaxLength(64);
 
         // Fast "was this statement line already imported?" lookups

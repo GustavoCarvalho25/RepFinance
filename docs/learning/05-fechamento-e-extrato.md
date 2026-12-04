@@ -71,5 +71,7 @@ dotnet ef database update --project src/RepFinance.Infrastructure --startup-proj
 Confira no arquivo gerado: as tabelas `RecurringExpenses` e `ImportRules`, as colunas `Source` e `ExternalReference` em
 `Expenses`, e o índice único em `ImportRules.Pattern`.
 
-**Despesas que já existem:** a coluna `Source` é obrigatória. O EF vai sugerir `defaultValue: ""` para as linhas antigas.
-Troque por `defaultValue: "Manual"` no arquivo da migration antes de rodar o `database update`.
+**Despesas que já existem:** a coluna `Source` é obrigatória, e o mapeamento declara `HasDefaultValue(ExpenseSource.Manual)`.
+Por isso a migration já sai com `defaultValue: "Manual"` e as despesas antigas ficam marcadas como digitadas à mão.
+Isso é a **origem** da despesa, não um valor em dinheiro. O valor padrão das contas fixas é cadastrado em tela
+(`defaultAmount`).
