@@ -18,13 +18,15 @@ public sealed record ImportMonthDto(string ReferenceMonth, int ResidentCount, de
 
 /// <param name="Name">As written in the spreadsheet.</param>
 /// <param name="SuggestedAction">"Resident" (an existing one), "New" or "House" (the "Rep" itself).</param>
+/// <param name="RentMonths">Months this name paid rent (tab 4). Two nicknames of the same person never pay in the same month.</param>
 public sealed record ImportNameDto(
     string Name,
     int MonthCount,
     string? FirstMonth,
     string? LastMonth,
     string SuggestedAction,
-    Guid? SuggestedResidentId);
+    Guid? SuggestedResidentId,
+    IReadOnlyList<string> RentMonths);
 
 public sealed record ImportDescriptionDto(string Description, int Count, decimal Total, string SuggestedCategory);
 

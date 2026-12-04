@@ -6,12 +6,14 @@ import Column from 'primevue/column'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import Tag from 'primevue/tag'
 import StatementFilePicker from '../StatementFilePicker.vue'
 import { historyApi, type ImportChoices } from '../../api/history'
 import { residentsApi } from '../../api/settings'
 import { useAction } from '../../composables/useAction'
-import type { ExpenseCategory, ImportAction, ImportPreview, ImportResult, Resident } from '../../types/api'
+import type { ExpenseCategory, ImportPreview, ImportResult, Resident } from '../../types/api'
 import { categoryOptions, formatCurrency, formatMonth } from '../../utils/format'
+import { groupsOf, rootOf, suggestionFor, targetKey, toMappings, type AliasRow } from '../../utils/aliases'
 
 const { busy, run } = useAction()
 const file = ref<File | null>(null)
@@ -19,12 +21,8 @@ const preview = ref<ImportPreview | null>(null)
 const result = ref<ImportResult | null>(null)
 const residents = ref<Resident[]>([])
 
-interface NameRow {
-  name: string
+interface NameRow extends AliasRow {
   months: string
-  action: ImportAction
-  residentId: string | null
-  newName: string
 }
 const names = ref<NameRow[]>([])
 const categories = ref<{ description: string; count: number; total: number; category: ExpenseCategory }[]>([])
@@ -35,9 +33,41 @@ onMounted(async () => {
 
 const actionOptions = [
   { value: 'New', label: 'Novo morador' },
+  { value: 'Same', label: 'Mesma pessoa que…' },
   { value: 'Resident', label: 'Morador já cadastrado' },
   { value: 'House', label: 'Conta da rep' },
 ]
+
+/** Other rows a nickname can join (not itself, not the house account). */
+function joinOptions(row: NameRow) {
+  return names.value.filter((other) => other.name !== row.name && rootOf(other, names.value).action !== 'House').map((other) => other.name)
+}
+
+function join(row: NameRow, target: string) {
+  row.action = 'Same'
+  row.sameAs = target
+}
+
+const groups = computed(() => groupsOf(names.value))
+
+/** "junto com Bus, Gus" next to each member of a group */
+function mates(row: NameRow) {
+  const key = targetKey(row, names.value)
+  return groups.value.find((g) => g.key === key)?.members.filter((m) => m !== row.name) ?? []
+}
+
+const conflicts = computed(() => groups.value.flatMap((g) => g.conflicts))
+
+/** New residents that will be created, with the nicknames each one gathers */
+const toCreate = computed(() =>
+  groups.value
+    .filter((g) => g.key.startsWith('new:'))
+    .map((g) => {
+      const first = names.value.find((n) => n.name === g.members[0])
+      const root = first ? rootOf(first, names.value) : null
+      return { name: root?.newName.trim() || g.members[0] || '', members: g.members }
+    }),
+)
 
 async function read(selected: File) {
   file.value = selected
@@ -52,6 +82,8 @@ async function read(selected: File) {
     action: n.suggestedAction,
     residentId: n.suggestedResidentId,
     newName: n.name,
+    sameAs: null,
+    rentMonths: n.rentMonths,
   }))
   categories.value = loaded.descriptions.map((d) => ({ description: d.description, count: d.count, total: d.total, category: d.suggestedCategory }))
 }
@@ -65,19 +97,14 @@ const counts = computed(() => {
   }
 })
 
-const newResidents = computed(() => new Set(names.value.filter((n) => n.action === 'New').map((n) => n.newName.trim().toLowerCase())).size)
-const invalid = computed(() => names.value.some((n) => (n.action === 'Resident' && !n.residentId) || (n.action === 'New' && !n.newName.trim())))
+const newResidents = computed(() => toCreate.value.length)
+const invalid = computed(() => names.value.some((n) => targetKey(n, names.value) === null))
 
 async function importNow() {
   if (!file.value || !preview.value) return
   const selectedFile = file.value
   const choices: ImportChoices = {
-    names: names.value.map((n) => ({
-      name: n.name,
-      action: n.action,
-      residentId: n.action === 'Resident' ? n.residentId : null,
-      newName: n.action === 'New' ? n.newName.trim() : null,
-    })),
+    names: toMappings(names.value),
     categories: categories.value.map((c) => ({ description: c.description, category: c.category })),
   }
   const imported = await run(() => historyApi.importSpreadsheet(selectedFile, choices), 'Planilha importada')
@@ -127,11 +154,30 @@ async function importNow() {
     <section>
       <h3>Quem é quem</h3>
       <p class="muted">
-        A planilha usa apelidos que mudam. Junte grafias diferentes da mesma pessoa usando o mesmo nome (ou o mesmo morador).
-        Quem pagou do próprio bolso uma conta da rep e não mora aqui pode virar "Conta da rep".
+        A planilha usa apelidos que mudam. Para juntar apelidos da mesma pessoa, escolha "Mesma pessoa que…" ou digite o mesmo
+        nome nos dois. Quem pagou uma conta da rep e não é morador pode virar "Conta da rep".
       </p>
+      <Message v-for="conflict in conflicts" :key="`${conflict.first}-${conflict.second}`" severity="warn" :closable="false">
+        {{ conflict.first }} e {{ conflict.second }} pagaram aluguel no mesmo mês
+        ({{ conflict.months.map(formatMonth).join(', ') }}). Se forem mesmo a mesma pessoa, os valores desses meses serão somados.
+      </Message>
       <DataTable :value="names" data-key="name" size="small" scrollable scroll-height="420px">
-        <Column field="name" header="Na planilha" />
+        <Column header="Na planilha">
+          <template #body="{ data }">
+            <div class="name-cell">
+              <span>{{ data.name }}</span>
+              <Tag v-if="mates(data).length" :value="`junto com ${mates(data).join(', ')}`" severity="info" />
+              <button
+                v-else-if="suggestionFor(data, names)"
+                type="button"
+                class="suggest"
+                @click="join(data, suggestionFor(data, names)!.name)"
+              >
+                Parece ser {{ suggestionFor(data, names)!.name }}. Juntar
+              </button>
+            </div>
+          </template>
+        </Column>
         <Column field="months" header="Aparece em" />
         <Column header="Vira">
           <template #body="{ data }">
@@ -150,11 +196,29 @@ async function importNow() {
               filter
               size="small"
             />
+            <Select
+              v-else-if="data.action === 'Same'"
+              v-model="data.sameAs"
+              :options="joinOptions(data)"
+              placeholder="Escolha o apelido"
+              filter
+              size="small"
+            />
             <InputText v-else-if="data.action === 'New'" v-model="data.newName" size="small" :aria-label="`Nome para ${data.name}`" />
             <span v-else class="muted">—</span>
           </template>
         </Column>
       </DataTable>
+    </section>
+
+    <section v-if="toCreate.length">
+      <h3>Moradores que serão criados</h3>
+      <ul class="to-create">
+        <li v-for="person in toCreate" :key="person.name">
+          <strong>{{ person.name }}</strong>
+          <span v-if="person.members.length > 1" class="muted"> ({{ person.members.join(', ') }})</span>
+        </li>
+      </ul>
     </section>
 
     <section>
@@ -188,6 +252,37 @@ h3 {
 
 .end {
   justify-content: flex-end;
+}
+
+.name-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.suggest {
+  border: 0;
+  background: var(--jabuticaba-soft);
+  color: var(--jabuticaba);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.suggest:hover {
+  background: #ebdff4;
+}
+
+.to-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
 }
 
 .stack > section + section {

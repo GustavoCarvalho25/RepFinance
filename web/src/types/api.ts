@@ -274,7 +274,7 @@ export interface ImportPreview {
   expensesFrom: string | null
   expensesTo: string | null
   months: { referenceMonth: string; residentCount: number; totalPaid: number; expenseCount: number; totalExpenses: number; outcome: 'Closed' | 'Open' | 'Exists' }[]
-  names: { name: string; monthCount: number; firstMonth: string | null; lastMonth: string | null; suggestedAction: ImportAction; suggestedResidentId: string | null }[]
+  names: { name: string; monthCount: number; firstMonth: string | null; lastMonth: string | null; suggestedAction: ImportAction; suggestedResidentId: string | null; rentMonths: string[] }[]
   descriptions: { description: string; count: number; total: number; suggestedCategory: ExpenseCategory }[]
   warnings: string[]
 }

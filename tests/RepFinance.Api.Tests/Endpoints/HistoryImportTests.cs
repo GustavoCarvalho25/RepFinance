@@ -28,6 +28,7 @@ public class HistoryImportTests(ApiFactory factory) : ApiTestBase(factory)
         preview.Names.Single(n => n.Name == "Ana").SuggestedResidentId.Should().Be(ana.Id);
         preview.Names.Single(n => n.Name == "Rep").SuggestedAction.Should().Be("House");
         preview.Names.Single(n => n.Name == "Caio").SuggestedAction.Should().Be("New");
+        preview.Names.Single(n => n.Name == "Caio").RentMonths.Should().HaveCount(9).And.StartWith("2025-12");
         (await GetAsync<List<BillingPeriodSummaryDto>>("/api/billing-periods")).Should().BeEmpty();
 
         // Act 2: import, "Caio" will be called "Caio C." here; "Agua" is categorized by hand
