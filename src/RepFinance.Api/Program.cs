@@ -1,6 +1,14 @@
+using RepFinance.Infrastructure;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Local: appsettings.Development.json (docker-compose Postgres).
+// Production: environment variable ConnectionStrings__RepFinance (Neon), set on Render.
+var connectionString = builder.Configuration.GetConnectionString("RepFinance")
+    ?? throw new InvalidOperationException("Connection string 'RepFinance' was not found.");
+
+builder.Services.AddInfrastructure(connectionString);
 
 // Generates the OpenAPI document (the JSON that describes every endpoint) from the code itself.
 builder.Services.AddOpenApi();

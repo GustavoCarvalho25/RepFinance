@@ -24,7 +24,12 @@ public static class RentCalculator
         ArgumentNullException.ThrowIfNull(input);
         EnsureIsValid(input);
 
-        var occupancies = input.Occupancies;
+        // A fixed order makes the result independent of how the list was built or loaded:
+        // databases do not guarantee row order, and the CentAllocator breaks ties by position.
+        var occupancies = input.Occupancies
+            .OrderBy(o => o.ResidentName, StringComparer.Ordinal)
+            .ThenBy(o => o.ResidentId)
+            .ToList();
         var residentCount = occupancies.Count;
 
         var sharedAreaPool = input.Rent * input.Settings.SharedAreaShare.Fraction;
@@ -56,7 +61,7 @@ public static class RentCalculator
             .ToList();
     }
 
-    private static Dictionary<Guid, Money> CalculateRoomSharePerResident(IReadOnlyList<Occupancy> occupancies, Money roomPool)
+    private static Dictionary<Guid, Money> CalculateRoomSharePerResident(List<Occupancy> occupancies, Money roomPool)
     {
         var occupiedRooms = occupancies
             .GroupBy(o => o.RoomId)

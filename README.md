@@ -17,14 +17,17 @@ Substitui a planilha "Tabela de Contas e Calendario".
 
 ## Rodando
 
-Pré-requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) e Docker.
+Pré-requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), Docker e `dotnet tool install --global dotnet-ef`.
+
+Os testes de integração sobem um Postgres em Docker automaticamente (Testcontainers), então o Docker precisa estar rodando.
 
 ```bash
 dotnet test                      # roda todos os testes
 dotnet run --project src/RepFinance.Api
 # http://localhost:5080/health
 
-docker compose up -d             # Postgres local (usado a partir da fase 3)
+docker compose up -d             # Postgres local
+dotnet ef database update --project src/RepFinance.Infrastructure --startup-project src/RepFinance.Api
 ```
 
 ## Estrutura
@@ -32,9 +35,11 @@ docker compose up -d             # Postgres local (usado a partir da fase 3)
 ```
 src/
   RepFinance.Domain/      Regras de negócio. Sem dependências de infraestrutura.
+  RepFinance.Infrastructure/  EF Core + Npgsql: DbContext, mapeamentos, repositórios.
   RepFinance.Api/         Host HTTP.
 tests/
   RepFinance.Domain.Tests/
+  RepFinance.Integration.Tests/  Postgres real via Testcontainers.
 docs/learning/            Notas de cada fase: o que foi feito e por quê.
 ```
 
@@ -42,7 +47,7 @@ docs/learning/            Notas de cada fase: o que foi feito e por quê.
 
 - [x] Fase 1: Fundação (solution, CI, Docker)
 - [x] Fase 2: Domínio + calculadora validada contra a planilha (set/2026)
-- [ ] Fase 3: Persistência (EF Core + Postgres + Testcontainers)
+- [x] Fase 3: Persistência (EF Core + Postgres + Testcontainers)
 - [ ] Fase 4: API (casos de uso, validação, ProblemDetails, OpenAPI)
 - [ ] Fase 5: Front em Vue
 - [ ] Fase 6: Deploy (Render + Neon) e login

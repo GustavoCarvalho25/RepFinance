@@ -147,7 +147,7 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         _statements.Clear();
         _statements.AddRange(statements);
         Status = BillingPeriodStatus.Published;
-        PublishedAt = publishedAt;
+        PublishedAt = publishedAt.ToUniversalTime(); // stored as UTC; convert to local time only for display
     }
 
     /// <summary>Undo a publish to fix a mistake. Statements are discarded and recalculated on the next publish.</summary>
