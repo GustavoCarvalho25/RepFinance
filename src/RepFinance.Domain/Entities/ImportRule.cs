@@ -10,6 +10,8 @@ namespace RepFinance.Domain.Entities;
 /// "When a bank statement line contains <see cref="Pattern"/>, it is <see cref="Category"/>".
 /// E.g. "CPFL" → Electricity, "SANEAMENTO" → Water, "PJBANK" → Rent.
 /// Matching ignores case and accents ("Fátima" matches "FATIMA").
+/// An <see cref="Ignore"/> rule hides the line instead (e.g. transfers between the house account and the
+/// treasurer's personal account): it is neither an expense nor a payment.
 /// </summary>
 public sealed class ImportRule : Entity, IAggregateRoot
 {
@@ -19,15 +21,17 @@ public sealed class ImportRule : Entity, IAggregateRoot
     /// <summary>Optional friendlier description for the expense (e.g. "Luz" instead of "CPFL PAULISTA").</summary>
     public string? Description { get; private set; }
 
-    public ImportRule(string pattern, ExpenseCategory category, string? description = null)
+    public bool Ignore { get; private set; }
+
+    public ImportRule(string pattern, ExpenseCategory category, string? description = null, bool ignore = false)
     {
         Pattern = null!;
-        Update(pattern, category, description);
+        Update(pattern, category, description, ignore);
     }
 
     private ImportRule() => Pattern = null!;
 
-    public void Update(string pattern, ExpenseCategory category, string? description)
+    public void Update(string pattern, ExpenseCategory category, string? description, bool ignore = false)
     {
         Guard.Against.EnumOutOfRange(category, nameof(category));
 
@@ -38,6 +42,7 @@ public sealed class ImportRule : Entity, IAggregateRoot
         Pattern = normalized;
         Category = category;
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        Ignore = ignore;
     }
 
     public bool Matches(string text) => Normalize(text).Contains(Pattern, StringComparison.Ordinal);

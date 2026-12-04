@@ -121,6 +121,18 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PaidByResidentId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("PaidFromPersonalAccount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateOnly?>("PaidOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PaymentReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<Guid?>("RecurringExpenseId")
                         .HasColumnType("uuid");
 
@@ -136,6 +148,8 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                     b.HasIndex("BillingPeriodId");
 
                     b.HasIndex("ExternalReference");
+
+                    b.HasIndex("PaymentReference");
 
                     b.ToTable("Expenses", (string)null);
                 });
@@ -154,6 +168,11 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<bool>("Ignore")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Pattern")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -165,6 +184,41 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ImportRules", (string)null);
+                });
+
+            modelBuilder.Entity("RepFinance.Domain.Entities.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("BillingPeriodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExternalReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly>("PaidOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ResidentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillingPeriodId");
+
+                    b.HasIndex("ExternalReference");
+
+                    b.ToTable("Payments", (string)null);
                 });
 
             modelBuilder.Entity("RepFinance.Domain.Entities.RecurringExpense", b =>
@@ -204,6 +258,10 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("StatementName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
@@ -400,11 +458,22 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RepFinance.Domain.Entities.Payment", b =>
+                {
+                    b.HasOne("RepFinance.Domain.Entities.BillingPeriod", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("BillingPeriodId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RepFinance.Domain.Entities.BillingPeriod", b =>
                 {
                     b.Navigation("Adjustments");
 
                     b.Navigation("Expenses");
+
+                    b.Navigation("Payments");
                 });
 #pragma warning restore 612, 618
         }

@@ -18,6 +18,14 @@ public sealed class BankStatementService(
 {
     public async Task<BankStatementDto> ReadAsync(string fileName, Stream content, CancellationToken cancellationToken = default)
     {
+        var (format, lines) = await ReadLinesAsync(fileName, content, cancellationToken);
+        return new BankStatementDto(format, lines.Select(l => l.Line).ToList());
+    }
+
+    /// <summary>Same as <see cref="ReadAsync"/>, keeping the full text of each line (used to find residents' names).</summary>
+    internal async Task<(string Format, IReadOnlyList<ReadLine> Lines)> ReadLinesAsync(
+        string fileName, Stream content, CancellationToken cancellationToken)
+    {
         var reader = readers.FirstOrDefault(r => r.CanRead(fileName))
             ?? throw new ArgumentException("Unsupported file. Send the Itaú statement PDF or an OFX file.", nameof(fileName));
 
@@ -40,12 +48,14 @@ public sealed class BankStatementService(
         var imported = await billingPeriods.GetImportedReferencesAsync(references, cancellationToken);
 
         var lines = transactions
-            .Select((transaction, index) => ToLine(transaction, references[index], rules, imported))
-            .OrderByDescending(line => line.Date)
+            .Select((transaction, index) => new ReadLine(ToLine(transaction, references[index], rules, imported), transaction.FullText))
+            .OrderByDescending(line => line.Line.Date)
             .ToList();
 
-        return new BankStatementDto(reader.FormatName, lines);
+        return (reader.FormatName, lines);
     }
+
+    internal sealed record ReadLine(BankStatementLineDto Line, string FullText);
 
     private static BankStatementLineDto ToLine(
         BankTransaction transaction, string reference, IReadOnlyList<ImportRule> rules, IReadOnlySet<string> imported)
@@ -60,9 +70,10 @@ public sealed class BankStatementService(
             Description: transaction.Description,
             Amount: Math.Abs(transaction.Amount),
             Direction: direction,
-            SuggestedCategory: rule?.Category.ToString(),
+            SuggestedCategory: rule is { Ignore: false } ? rule.Category.ToString() : null,
             SuggestedDescription: rule?.Description ?? ToTitleCase(transaction.Description),
-            AlreadyImported: imported.Contains(reference));
+            AlreadyImported: imported.Contains(reference),
+            Ignored: rule?.Ignore ?? false);
     }
 
     /// <summary>

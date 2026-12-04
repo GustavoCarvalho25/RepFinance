@@ -18,7 +18,10 @@ public interface IBillingPeriodRepository
 
     Task<bool> ExistsAsync(ReferenceMonth referenceMonth, CancellationToken cancellationToken = default);
 
-    /// <summary>Which of these bank statement references were already imported, in any billing period.</summary>
+    /// <summary>
+    /// Which of these bank statement references were already used in any billing period:
+    /// imported as an expense, as proof that a bill was paid, or as a resident's payment.
+    /// </summary>
     Task<IReadOnlySet<string>> GetImportedReferencesAsync(IReadOnlyCollection<string> references, CancellationToken cancellationToken = default);
 
     void Add(BillingPeriod billingPeriod);

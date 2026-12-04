@@ -16,5 +16,6 @@ internal sealed class ResidentConfiguration : IEntityTypeConfiguration<Resident>
 
         builder.Property(r => r.Name).HasMaxLength(100).IsRequired();
         builder.Property(r => r.IsActive).IsRequired();
+        builder.Property(r => r.StatementName).HasMaxLength(100);
     }
 }

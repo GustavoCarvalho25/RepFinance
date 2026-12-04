@@ -27,6 +27,16 @@ public sealed class Expense : Entity
     /// <summary>The recurring expense this one was created from (or fulfils, when it was pending).</summary>
     public Guid? RecurringExpenseId { get; private set; }
 
+    /// <summary>When the bill was paid. Null = still to pay (the money comes from the residents first).</summary>
+    public DateOnly? PaidOn { get; private set; }
+
+    /// <summary>The bank statement line of the payment, when it was found there.</summary>
+    public string? PaymentReference { get; private set; }
+
+    /// <summary>Paid from the treasurer's personal account (e.g. the rent, which cannot be late), so it is not in the house statement.</summary>
+    public bool PaidFromPersonalAccount { get; private set; }
+
+    public bool IsPaid => PaidOn.HasValue;
     public bool IsRent => Category == ExpenseCategory.Rent;
     public bool WasPaidByResident => PaidByResidentId.HasValue;
 
@@ -63,6 +73,20 @@ public sealed class Expense : Entity
         Description = Guard.Against.NullOrWhiteSpace(description, nameof(description)).Trim();
         Amount = amount;
         PaidByResidentId = paidByResidentId;
+    }
+
+    internal void MarkAsPaid(DateOnly paidOn, string? paymentReference, bool paidFromPersonalAccount)
+    {
+        PaidOn = paidOn;
+        PaymentReference = string.IsNullOrWhiteSpace(paymentReference) ? null : paymentReference.Trim();
+        PaidFromPersonalAccount = paidFromPersonalAccount;
+    }
+
+    internal void MarkAsUnpaid()
+    {
+        PaidOn = null;
+        PaymentReference = null;
+        PaidFromPersonalAccount = false;
     }
 
     private Expense() => Description = null!;

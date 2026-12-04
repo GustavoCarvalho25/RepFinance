@@ -13,6 +13,11 @@ namespace RepFinance.Domain.Entities;
 ///   • nothing changes after publishing (unless it is explicitly reopened);
 ///   • a resident appears at most once, and a room never exceeds its capacity;
 ///   • expenses paid by a resident and adjustments must refer to someone who lives in the house that month.
+///
+/// Life cycle (the month is named after when the expenses happened: "2026-11" is closed in December):
+///   Open      → expenses are gathered;
+///   Published → the message was sent, residents pay and the bills are paid with that money;
+///   Closed    → next month's bank statement confirmed every payment and every bill.
 /// </summary>
 public sealed class BillingPeriod : Entity, IAggregateRoot
 {
@@ -22,6 +27,7 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     private readonly List<Adjustment> _adjustments = [];
     private readonly List<ResidentStatement> _statements = [];
     private readonly List<ExpectedExpense> _expectedExpenses = [];
+    private readonly List<Payment> _payments = [];
 
     public ReferenceMonth ReferenceMonth { get; private set; }
     public BillingPeriodStatus Status { get; private set; }
@@ -31,6 +37,7 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     public IReadOnlyCollection<Expense> Expenses => _expenses.AsReadOnly();
     public IReadOnlyCollection<Occupancy> Occupancies => _occupancies.AsReadOnly();
     public IReadOnlyCollection<Adjustment> Adjustments => _adjustments.AsReadOnly();
+    public IReadOnlyCollection<Payment> Payments => _payments.AsReadOnly();
 
     /// <summary>Recurring bills without default amount that this month waits for (pending or already filled).</summary>
     public IReadOnlyCollection<ExpectedExpense> ExpectedExpenses => _expectedExpenses.AsReadOnly();
@@ -45,6 +52,23 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     public Money Rent => _expenses.Where(e => e.IsRent).Sum(e => e.Amount);
     public Money SharedExpenses => _expenses.Where(e => !e.IsRent).Sum(e => e.Amount);
     public Money TotalExpenses => Rent + SharedExpenses;
+
+    /// <summary>
+    /// Published, every resident's balance is zero (paid, or refunded when negative) and every bill was paid.
+    /// </summary>
+    public bool IsSettled =>
+        Status != BillingPeriodStatus.Open
+        && _statements.All(s => BalanceOf(s.ResidentId).Amount == 0m)
+        && _expenses.All(e => e.IsPaid);
+
+    /// <summary>What is still missing: positive = the resident still owes; negative = the house still owes them.</summary>
+    public Money BalanceOf(Guid residentId)
+    {
+        var statement = _statements.FirstOrDefault(s => s.ResidentId == residentId)
+            ?? throw new DomainException("Resident has no statement in this billing period.");
+
+        return statement.AmountDue - _payments.Where(p => p.ResidentId == residentId).Sum(p => p.Amount);
+    }
 
     public BillingPeriod(ReferenceMonth referenceMonth, BillingSettings settings)
     {
@@ -225,15 +249,91 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         PublishedAt = publishedAt.ToUniversalTime(); // stored as UTC; convert to local time only for display
     }
 
-    /// <summary>Undo a publish to fix a mistake. Statements are discarded and recalculated on the next publish.</summary>
+    /// <summary>
+    /// Undo one step to fix a mistake: Closed → Published (payments are kept) or
+    /// Published → Open (statements are discarded and recalculated on the next publish).
+    /// </summary>
     public void Reopen()
     {
-        if (Status != BillingPeriodStatus.Published)
-            throw new DomainException($"Only published billing periods can be reopened ({ReferenceMonth} is {Status}).");
+        switch (Status)
+        {
+            case BillingPeriodStatus.Closed:
+                Status = BillingPeriodStatus.Published;
+                return;
 
-        _statements.Clear();
-        Status = BillingPeriodStatus.Open;
-        PublishedAt = null;
+            case BillingPeriodStatus.Published when _payments.Count > 0:
+                // The amounts may change after editing; payments recorded against the old amounts would no longer match.
+                throw new DomainException($"Remove the payments recorded for {ReferenceMonth} before reopening it.");
+
+            case BillingPeriodStatus.Published:
+                _statements.Clear();
+                Status = BillingPeriodStatus.Open;
+                PublishedAt = null;
+                return;
+
+            default:
+                throw new DomainException($"{ReferenceMonth} is still open.");
+        }
+    }
+
+    /// <summary>A resident paid (positive amount) or was refunded by the house (negative amount).</summary>
+    public Payment RecordPayment(Guid residentId, Money amount, DateOnly paidOn, string? externalReference = null, string? note = null)
+    {
+        EnsureIsPublished();
+        var balance = BalanceOf(residentId); // also checks the resident is part of this month
+
+        if (balance.Amount == 0m)
+            throw new DomainException("This resident has nothing left to settle in this billing period.");
+
+        EnsureReferenceIsNew(externalReference);
+
+        var payment = new Payment(residentId, amount, paidOn, externalReference, note);
+        _payments.Add(payment);
+        return payment;
+    }
+
+    public void RemovePayment(Guid paymentId)
+    {
+        EnsureIsPublished();
+
+        var payment = _payments.FirstOrDefault(p => p.Id == paymentId)
+            ?? throw new DomainException("Payment not found in this billing period.");
+
+        _payments.Remove(payment);
+    }
+
+    /// <summary>The bill was paid (found in the statement, or paid from the personal account).</summary>
+    public void MarkExpenseAsPaid(Guid expenseId, DateOnly paidOn, string? paymentReference = null, bool paidFromPersonalAccount = false)
+    {
+        EnsureIsNotClosed();
+        var expense = FindExpense(expenseId);
+
+        if (paymentReference is not null && paymentReference.Trim() != expense.PaymentReference)
+            EnsureReferenceIsNew(paymentReference);
+
+        expense.MarkAsPaid(paidOn, paymentReference, paidFromPersonalAccount);
+    }
+
+    public void MarkExpenseAsUnpaid(Guid expenseId)
+    {
+        EnsureIsNotClosed();
+        FindExpense(expenseId).MarkAsUnpaid();
+    }
+
+    /// <summary>"Fechar o mês": only when everything was confirmed.</summary>
+    public void Close()
+    {
+        EnsureIsPublished();
+
+        if (!IsSettled)
+        {
+            var owing = _statements.Where(s => BalanceOf(s.ResidentId).Amount != 0m).Select(s => s.ResidentName);
+            var unpaid = _expenses.Where(e => !e.IsPaid).Select(e => e.Description);
+            throw new DomainException(
+                $"{ReferenceMonth} is not settled yet. Residents: [{string.Join(", ", owing)}]. Bills: [{string.Join(", ", unpaid)}].");
+        }
+
+        Status = BillingPeriodStatus.Closed;
     }
 
     private RentCalculationInput BuildCalculationInput()
@@ -250,6 +350,36 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
             Settings: Settings,
             Adjustments: _adjustments,
             ReimbursementsByResident: reimbursements);
+    }
+
+    private Expense FindExpense(Guid expenseId) =>
+        _expenses.FirstOrDefault(e => e.Id == expenseId)
+        ?? throw new DomainException("Expense not found in this billing period.");
+
+    /// <summary>One statement line proves one thing: it cannot be two payments, or a payment and a bill.</summary>
+    private void EnsureReferenceIsNew(string? reference)
+    {
+        if (string.IsNullOrWhiteSpace(reference))
+            return;
+
+        var value = reference.Trim();
+        var used = _payments.Any(p => p.ExternalReference == value)
+            || _expenses.Any(e => e.PaymentReference == value || e.ExternalReference == value);
+
+        if (used)
+            throw new DomainException("This bank statement line was already used in this billing period.");
+    }
+
+    private void EnsureIsPublished()
+    {
+        if (Status != BillingPeriodStatus.Published)
+            throw new DomainException($"Billing period {ReferenceMonth} must be published (it is {Status}).");
+    }
+
+    private void EnsureIsNotClosed()
+    {
+        if (Status == BillingPeriodStatus.Closed)
+            throw new DomainException($"Billing period {ReferenceMonth} is closed. Reopen it to make changes.");
     }
 
     private bool IsOccupant(Guid residentId) => _occupancies.Any(o => o.ResidentId == residentId);

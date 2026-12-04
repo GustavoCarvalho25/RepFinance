@@ -8,6 +8,7 @@ using RepFinance.Application.ImportRules;
 using RepFinance.Application.RecurringExpenses;
 using RepFinance.Application.Residents;
 using RepFinance.Application.Rooms;
+using RepFinance.Application.Settlements;
 using RepFinance.Infrastructure;
 using Scalar.AspNetCore;
 
@@ -28,6 +29,7 @@ builder.Services.AddScoped<RecurringExpenseService>();
 builder.Services.AddScoped<ImportRuleService>();
 builder.Services.AddScoped<BankStatementService>();
 builder.Services.AddScoped<DashboardService>();
+builder.Services.AddScoped<SettlementService>();
 builder.Services.AddSingleton(TimeProvider.System); // injectable clock: tests can replace it
 
 // CORS: in production the frontend (Render static site) lives on another domain than the API.
@@ -72,6 +74,7 @@ app.MapRoomEndpoints();
 app.MapBillingPeriodEndpoints();
 app.MapSettingsEndpoints();
 app.MapInsightsEndpoints();
+app.MapSettlementEndpoints();
 
 app.Run();
 

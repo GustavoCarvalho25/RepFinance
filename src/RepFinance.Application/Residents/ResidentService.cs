@@ -23,11 +23,12 @@ public sealed class ResidentService(IResidentRepository residents, IUnitOfWork u
         return ResidentDto.From(resident);
     }
 
-    public async Task<ResidentDto> RenameAsync(Guid id, RenameResidentRequest request, CancellationToken cancellationToken = default)
+    public async Task<ResidentDto> UpdateAsync(Guid id, UpdateResidentRequest request, CancellationToken cancellationToken = default)
     {
         var resident = await FindAsync(id, cancellationToken);
 
         resident.Rename(request.Name);
+        resident.SetStatementName(request.StatementName);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return ResidentDto.From(resident);

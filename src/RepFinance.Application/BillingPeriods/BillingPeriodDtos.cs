@@ -28,7 +28,8 @@ public sealed record BillingPeriodDto(
     IReadOnlyList<AdjustmentDto> Adjustments,
     bool StatementsArePreview,
     IReadOnlyList<StatementDto> Statements,
-    decimal TotalDue);
+    decimal TotalDue,
+    bool IsSettled);
 
 public sealed record OccupancyDto(Guid ResidentId, string ResidentName, Guid RoomId, string RoomName, decimal RoomScore);
 
@@ -42,7 +43,9 @@ public sealed record ExpenseDto(
     string? PaidByResidentName,
     string Source,
     string? ExternalReference,
-    Guid? RecurringExpenseId);
+    Guid? RecurringExpenseId,
+    DateOnly? PaidOn,
+    bool PaidFromPersonalAccount);
 
 /// <summary>A recurring bill without default amount still waiting for this month's value.</summary>
 public sealed record PendingExpenseDto(Guid RecurringExpenseId, string Description, string Category);
