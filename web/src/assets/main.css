@@ -319,47 +319,95 @@ a {
   justify-content: flex-end;
 }
 
+/* PrimeVue's chart wrapper has no height, so charts came out 150px tall whatever their box */
+.p-chart {
+  position: relative;
+  height: 100%;
+}
+
 .row-pending > td {
   background: #fff7f2 !important;
 }
 
 /* ---------- small screens ---------- */
 
+.topbar,
+.backdrop {
+  display: none;
+}
+
 @media (max-width: 900px) {
+  /* minmax(0, …): a wide child (tabs, a table) scrolls inside instead of widening the page */
   .shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 3.25rem;
+    padding: 0 0.75rem;
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .topbar-title {
+    font-family: var(--font-display);
+    font-weight: 650;
+    font-size: 1.05rem;
+  }
+
+  .menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: #fff;
+    font-size: 1.15rem;
   }
 
   .sidebar {
     position: fixed;
-    inset: 0 auto 0 0;
-    width: 260px;
+    inset: 3.25rem auto 0 0;
+    height: auto;
+    width: min(280px, 82vw);
     z-index: 1000;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
+    overflow-y: auto;
+  }
+
+  .sidebar .brand {
+    display: none;
   }
 
   .menu-open .sidebar {
     transform: none;
   }
 
-  .menu-toggle {
-    display: grid;
-    place-items: center;
+  .menu-open .backdrop {
+    display: block;
     position: fixed;
-    top: 0.75rem;
-    left: 0.75rem;
-    z-index: 1001;
-    width: 2.5rem;
-    height: 2.5rem;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: var(--ink);
-    color: #fff;
+    inset: 3.25rem 0 0 0;
+    z-index: 999;
+    background: rgb(30 35 64 / 0.45);
+  }
+
+  .nav-link {
+    padding: 0.85rem 0.75rem;
   }
 
   .content {
-    padding: 4rem 1rem 3rem;
+    padding: 1.25rem 1rem 3rem;
+    max-width: none;
+    min-width: 0;
   }
 
   .grid-2 {
@@ -368,6 +416,175 @@ a {
 
   h1 {
     font-size: 1.6rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .content {
+    padding: 1rem 0.75rem 3rem;
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 1.25rem;
+  }
+
+  h1 {
+    font-size: 1.4rem;
+  }
+
+  .panel {
+    padding: 1rem;
+    border-radius: 12px;
+  }
+
+  .panel-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* Buttons in a header share the width, so each one is easy to hit with a thumb */
+  .page-header .actions > *,
+  .panel-header .actions > * {
+    flex: 1 1 auto;
+  }
+
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+  }
+
+  .totals dd {
+    font-size: 1.15rem;
+  }
+
+  /* iOS zooms into any field with text under 16px */
+  input,
+  textarea,
+  select,
+  .p-inputtext,
+  .p-select-label {
+    font-size: 16px;
+  }
+
+  /* Dialogs take the whole width of the phone */
+  .p-dialog {
+    width: calc(100vw - 1rem) !important;
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .p-dialog .p-dialog-content {
+    padding: 0 1rem 1rem;
+  }
+
+  .p-dialog .p-dialog-footer {
+    flex-wrap: wrap;
+  }
+
+  .p-dialog .p-dialog-footer .p-button {
+    flex: 1 1 auto;
+  }
+
+  .p-tablist-tab-list {
+    overflow-x: auto;
+  }
+
+  /* ---------- phone tables: each row becomes a card ---------- */
+  /* The column title of each cell comes from data-label (utils/mobileTables.ts). */
+
+  .p-datatable:not(.keep-table) .p-datatable-thead {
+    display: none;
+  }
+
+  .p-datatable:not(.keep-table) .p-datatable-table,
+  .p-datatable:not(.keep-table) .p-datatable-tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .p-datatable:not(.keep-table) .p-datatable-table-container {
+    overflow: visible;
+  }
+
+  /* Card: the first column is the title, the others go two per line with their title above the value */
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem 1rem;
+    padding: 0.75rem 0.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: left;
+  }
+
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td::before {
+    content: attr(data-label);
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+  }
+
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td:first-child {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    font-size: 1.02rem;
+  }
+
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td:first-child::before,
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td[data-label='']::before,
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td[colspan]::before {
+    display: none;
+  }
+
+  /* Nothing to show in that column for this row */
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td:empty {
+    display: none;
+  }
+
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td.col-money {
+    font-weight: 600;
+  }
+
+  /* Buttons (columns without a title) and full-width rows (empty message, expanded detail) */
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td[data-label='']:not(:first-child),
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td[colspan] {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td[colspan] {
+    display: block;
+    font-weight: normal;
+  }
+
+  /* An editor opened by tapping a value takes the whole cell */
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td .p-inputtext,
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td .p-select,
+  .p-datatable:not(.keep-table) .p-datatable-tbody > tr > td .p-inputnumber {
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .row-pending {
+    background: #fff7f2;
+  }
+
+  /* Grids that stay grids scroll sideways */
+  .p-datatable.keep-table .p-datatable-table-container {
+    overflow-x: auto;
   }
 }
 

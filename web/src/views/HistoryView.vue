@@ -135,7 +135,7 @@ const gridFilters = useTableFilters('name')
               <p>Últimos meses publicados. Valor negativo é reembolso da rep.</p>
             </div>
           </div>
-          <DataTable :value="residentRows" data-key="name" size="small" scrollable v-model:filters="gridFilters" filter-display="row">
+          <DataTable :value="residentRows" data-key="name" size="small" scrollable class="keep-table" v-model:filters="gridFilters" filter-display="row">
             <Column field="name" header="Morador" frozen filter-field="name" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
         </Column>

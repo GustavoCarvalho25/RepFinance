@@ -672,4 +672,27 @@ const lineRows = computed(() =>
   align-items: flex-start;
   cursor: pointer;
 }
+
+@media (max-width: 640px) {
+  .progress {
+    gap: 0.75rem 1.5rem;
+  }
+
+  .progress .actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .progress .actions > * {
+    flex: 1 1 auto;
+  }
+
+  .big {
+    font-size: 1.4rem;
+  }
+
+  .suggestion {
+    text-align: left;
+  }
+}
 </style>
