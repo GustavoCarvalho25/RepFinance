@@ -12,7 +12,8 @@ namespace RepFinance.Api.Auth;
 
 public sealed record InviteLinkDto(string Token, DateTimeOffset ExpiresAt);
 
-public sealed record InviteInfoDto(string HouseName, string ResidentName, bool Usable);
+/// <param name="ResidentName">Null for a general house invite.</param>
+public sealed record InviteInfoDto(string HouseName, string? ResidentName, bool Usable);
 
 /// <param name="Name">Only for a new account; an existing account just signs in with its password.</param>
 public sealed record AcceptInviteRequest(string Email, string Password, string? Name);
@@ -33,7 +34,7 @@ internal static class InviteEndpoints
                 var resident = await db.Residents.FirstOrDefaultAsync(r => r.Id == residentId)
                     ?? throw new NotFoundException($"Resident {residentId} was not found.");
 
-                var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+                var token = NewToken();
                 var invite = new HouseInvite(currentHouse.HouseId!.Value, resident.Id, Hash(token), clock.GetUtcNow(), ValidFor);
                 db.HouseInvites.Add(invite);
                 await db.SaveChangesAsync();
@@ -42,6 +43,17 @@ internal static class InviteEndpoints
             })
             .WithTags("Invites")
             .WithSummary("Creates a 7-day link for a resident to get access to the portal");
+
+        house.MapPost("/invites", async (RepFinanceDbContext db, ICurrentHouse currentHouse, TimeProvider clock) =>
+            {
+                var token = NewToken();
+                var invite = new HouseInvite(currentHouse.HouseId!.Value, null, Hash(token), clock.GetUtcNow(), ValidFor);
+                db.HouseInvites.Add(invite);
+                await db.SaveChangesAsync();
+                return TypedResults.Ok(new InviteLinkDto(token, invite.ExpiresAt));
+            })
+            .WithTags("Invites")
+            .WithSummary("Creates a 7-day general link to the house: whoever joins waits as a guest until linked to a resident");
 
         return house;
     }
@@ -58,9 +70,11 @@ internal static class InviteEndpoints
                 var house = await db.Houses.AsNoTracking().FirstAsync(h => h.Id == invite.HouseId);
 
                 context.HouseId = invite.HouseId; // to read the resident of that house
-                var resident = await db.Residents.AsNoTracking().FirstAsync(r => r.Id == invite.ResidentId);
+                var residentName = invite.ResidentId is { } residentId
+                    ? (await db.Residents.AsNoTracking().FirstAsync(r => r.Id == residentId)).Name
+                    : null;
 
-                return TypedResults.Ok(new InviteInfoDto(house.Name, resident.Name, invite.IsUsable(clock.GetUtcNow())));
+                return TypedResults.Ok(new InviteInfoDto(house.Name, residentName, invite.IsUsable(clock.GetUtcNow())));
             })
             .WithSummary("Who the invite is for (shown before accepting)");
 
@@ -101,11 +115,22 @@ internal static class InviteEndpoints
 
                 context.HouseId = invite.HouseId;
                 var house = await db.Houses.FirstAsync(h => h.Id == invite.HouseId);
-                if (house.RoleOf(user.Id) is null)
-                    house.AddMember(user.Id, HouseRole.Resident);
+                var role = house.RoleOf(user.Id);
 
-                var resident = await db.Residents.FirstAsync(r => r.Id == invite.ResidentId);
-                resident.LinkAccount(user.Id);
+                if (invite.ResidentId is { } residentId)
+                {
+                    // Invited as a resident: in the house as resident (a treasurer stays treasurer), tied to the record
+                    if (role is null) house.AddMember(user.Id, HouseRole.Resident);
+                    else if (role == HouseRole.Guest) house.ChangeRole(user.Id, HouseRole.Resident);
+
+                    var resident = await db.Residents.FirstAsync(r => r.Id == residentId);
+                    resident.LinkAccount(user.Id);
+                }
+                else if (role is null)
+                {
+                    // General invite: waits as a guest until the treasurer links them to a resident
+                    house.AddMember(user.Id, HouseRole.Guest);
+                }
 
                 await db.SaveChangesAsync();
                 await signIn.SignInAsync(user, isPersistent: true);
@@ -115,6 +140,9 @@ internal static class InviteEndpoints
 
         return app;
     }
+
+    private static string NewToken() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
 
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RepFinance.Application.Common;
 using RepFinance.Application.Residents;
+using RepFinance.Domain.Enums;
 using RepFinance.Infrastructure.Persistence;
 
 namespace RepFinance.Api.Auth;
@@ -40,10 +41,21 @@ internal static class MemberEndpoints
                     foreach (var other in await db.Residents.Where(r => r.UserId == userId && r.Id != residentId).ToListAsync())
                         other.UnlinkAccount();
 
+                    // The account that held this resident before loses it
+                    if (resident.UserId is { } previous && previous != userId)
+                        await DemoteToGuestAsync(db, houseId, previous);
+
                     resident.LinkAccount(userId);
+
+                    // A guest becomes a resident (a treasurer stays treasurer)
+                    var house = await db.Houses.FirstAsync(h => h.Id == houseId);
+                    if (house.RoleOf(userId) == HouseRole.Guest)
+                        house.ChangeRole(userId, HouseRole.Resident);
                 }
                 else
                 {
+                    if (resident.UserId is { } previous)
+                        await DemoteToGuestAsync(db, houseId, previous);
                     resident.UnlinkAccount();
                 }
 
@@ -54,6 +66,14 @@ internal static class MemberEndpoints
             .WithSummary("Says which account is this resident (or removes the link)");
 
         return house;
+    }
+
+    /// <summary>A resident account without a resident goes back to waiting as a guest (treasurers keep their role).</summary>
+    private static async Task DemoteToGuestAsync(RepFinanceDbContext db, Guid houseId, Guid userId)
+    {
+        var house = await db.Houses.FirstAsync(h => h.Id == houseId);
+        if (house.RoleOf(userId) == HouseRole.Resident)
+            house.ChangeRole(userId, HouseRole.Guest);
     }
 
     private static async Task<List<HouseMemberDto>> MembersAsync(RepFinanceDbContext db, Guid houseId)

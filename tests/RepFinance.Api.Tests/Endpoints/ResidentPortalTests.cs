@@ -95,6 +95,38 @@ public class ResidentPortalTests(ApiFactory factory) : ApiTestBase(factory)
         stranger.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task AGeneralHouseInvite_JoinsAsGuest_UntilTheTreasurerSaysWhichResidentTheyAre()
+    {
+        // Arrange
+        var caio = await PostAsync<ResidentDto>("/api/residents", new { name = "Caio" });
+        var link = await PostAsync<InviteLinkDto>("/api/invites");
+        var guest = NewClient(new HouseRouteHandler { HouseId = HouseId });
+
+        // Act 1: someone joins through the general link
+        var info = await guest.GetFromJsonAsync<InviteInfoDto>($"/api/invites/{link.Token}", Json);
+        (await guest.PostAsJsonAsync($"/api/invites/{link.Token}/accept", new { email = "caio@teste.dev", password = Password, name = "Caio" }, Json))
+            .EnsureSuccessStatusCode();
+
+        // Assert 1: in the house, but sees nothing yet
+        info!.ResidentName.Should().BeNull();
+        var member = (await GetAsync<List<HouseMemberDto>>("/api/members")).Single(m => m.Email == "caio@teste.dev");
+        member.Role.Should().Be("Guest");
+        (await guest.GetAsync("/api/portal")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await guest.GetAsync("/api/residents")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // Act 2: the treasurer links the account to Caio
+        await PutAsync<ResidentDto>($"/api/residents/{caio.Id}/account", new { userId = member.UserId });
+
+        // Assert 2: now a resident, with the portal
+        (await GetAsync<List<HouseMemberDto>>("/api/members")).Single(m => m.Email == "caio@teste.dev").Role.Should().Be("Resident");
+        (await guest.GetFromJsonAsync<PortalDto>("/api/portal", Json))!.Name.Should().Be("Caio");
+
+        // Unlinking sends them back to waiting
+        await PutAsync<ResidentDto>($"/api/residents/{caio.Id}/account", new { userId = (Guid?)null });
+        (await GetAsync<List<HouseMemberDto>>("/api/members")).Single(m => m.Email == "caio@teste.dev").Role.Should().Be("Guest");
+    }
+
     private static async Task<PurchaseDto> SendAsync(HttpClient client, string description, decimal amount)
     {
         var response = await client.PostAsJsonAsync("/api/portal/purchases",

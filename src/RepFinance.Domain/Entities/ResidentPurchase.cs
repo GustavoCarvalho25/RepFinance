@@ -125,22 +125,24 @@ public sealed class ResidentPurchase : Entity, IAggregateRoot
 }
 
 /// <summary>
-/// A link the treasurer sends to a resident (WhatsApp) so they create their account already tied to the house
-/// and to their resident record. Only a hash of the token is stored: the link itself is shown once.
+/// A link the treasurer sends (WhatsApp) so someone creates their account already in the house: tied to a resident
+/// record, or, for a general house invite (<see cref="ResidentId"/> null), as a guest who waits for the treasurer
+/// to say which resident they are. Only a hash of the token is stored: the link itself is shown once.
 /// </summary>
 public sealed class HouseInvite : Entity
 {
     public Guid HouseId { get; private set; }
-    public Guid ResidentId { get; private set; }
+    public Guid? ResidentId { get; private set; }
     public string TokenHash { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? AcceptedAt { get; private set; }
 
-    public HouseInvite(Guid houseId, Guid residentId, string tokenHash, DateTimeOffset createdAt, TimeSpan validFor)
+    /// <param name="residentId">Null for a general house invite (the person joins as a guest).</param>
+    public HouseInvite(Guid houseId, Guid? residentId, string tokenHash, DateTimeOffset createdAt, TimeSpan validFor)
     {
         HouseId = Guard.Against.Default(houseId, nameof(houseId));
-        ResidentId = Guard.Against.Default(residentId, nameof(residentId));
+        ResidentId = residentId;
         TokenHash = Guard.Against.NullOrWhiteSpace(tokenHash, nameof(tokenHash));
         CreatedAt = createdAt;
         ExpiresAt = createdAt + validFor;
