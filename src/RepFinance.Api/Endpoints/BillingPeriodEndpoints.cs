@@ -41,6 +41,14 @@ internal static class BillingPeriodEndpoints
                 TypedResults.Ok(await service.AddExpenseAsync(month, request, ct)))
             .WithSummary("Adds an expense (set paidByResidentId when a resident paid it, to reimburse them)");
 
+        group.MapPost("/{month}/expenses/batch", async (string month, List<AddExpenseRequest> requests, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.AddExpensesAsync(month, requests, ct)))
+            .WithSummary("Adds several expenses at once (e.g. the lines selected from the bank statement)");
+
+        group.MapPut("/{month}/expenses/{expenseId:guid}", async (string month, Guid expenseId, UpdateExpenseRequest request, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.UpdateExpenseAsync(month, expenseId, request, ct)))
+            .WithSummary("Edits an expense of an open month (category, description, amount, who paid)");
+
         group.MapDelete("/{month}/expenses/{expenseId:guid}", async (string month, Guid expenseId, BillingPeriodService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.RemoveExpenseAsync(month, expenseId, ct)))
             .WithSummary("Removes an expense");

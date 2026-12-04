@@ -31,13 +31,16 @@ public sealed record BillingPeriodDto(
 
 public sealed record OccupancyDto(Guid ResidentId, string ResidentName, Guid RoomId, string RoomName, decimal RoomScore);
 
+/// <param name="Source">"Manual", "Recurring" or "BankStatement".</param>
 public sealed record ExpenseDto(
     Guid Id,
     string Category,
     string Description,
     decimal Amount,
     Guid? PaidByResidentId,
-    string? PaidByResidentName);
+    string? PaidByResidentName,
+    string Source,
+    string? ExternalReference);
 
 public sealed record AdjustmentDto(Guid Id, Guid ResidentId, string ResidentName, string Type, decimal Amount, string Reason);
 
@@ -59,11 +62,23 @@ public sealed record StatementDto(
 
 /// <param name="ReferenceMonth">Format yyyy-MM, e.g. "2026-10".</param>
 /// <param name="CopyOccupanciesFromPrevious">Starts the month with the same people in the same rooms as the previous one.</param>
-public sealed record OpenBillingPeriodRequest(string ReferenceMonth, bool CopyOccupanciesFromPrevious = true);
+/// <param name="IncludeRecurringExpenses">Adds every active recurring expense with its default amount (editable afterwards).</param>
+public sealed record OpenBillingPeriodRequest(
+    string ReferenceMonth,
+    bool CopyOccupanciesFromPrevious = true,
+    bool IncludeRecurringExpenses = true);
 
 public sealed record AssignResidentRequest(Guid ResidentId, Guid RoomId);
 
 /// <param name="PaidByResidentId">Who paid it out of their own pocket. Null when paid from the house account.</param>
-public sealed record AddExpenseRequest(ExpenseCategory Category, string Description, decimal Amount, Guid? PaidByResidentId = null);
+/// <param name="ExternalReference">Reference of the bank statement line (from the statement upload), when imported.</param>
+public sealed record AddExpenseRequest(
+    ExpenseCategory Category,
+    string Description,
+    decimal Amount,
+    Guid? PaidByResidentId = null,
+    string? ExternalReference = null);
+
+public sealed record UpdateExpenseRequest(ExpenseCategory Category, string Description, decimal Amount, Guid? PaidByResidentId = null);
 
 public sealed record AddAdjustmentRequest(Guid ResidentId, AdjustmentType Type, decimal Amount, string Reason);

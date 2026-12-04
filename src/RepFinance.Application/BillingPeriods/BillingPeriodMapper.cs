@@ -42,7 +42,9 @@ internal static class BillingPeriodMapper
                     e.Description,
                     e.Amount.Amount,
                     e.PaidByResidentId,
-                    e.PaidByResidentId is { } id ? names.GetValueOrDefault(id) : null))
+                    e.PaidByResidentId is { } id ? names.GetValueOrDefault(id) : null,
+                    e.Source.ToString(),
+                    e.ExternalReference))
                 .ToList(),
             Adjustments: period.Adjustments
                 .OrderBy(a => names.GetValueOrDefault(a.ResidentId))
@@ -74,7 +76,7 @@ internal static class BillingPeriodMapper
         statement.AmountDue.Amount);
 
     /// <summary>Published periods show the frozen statements; open ones show a live preview when it can be calculated.</summary>
-    private static (IReadOnlyList<ResidentStatement> Statements, bool IsPreview) GetStatements(BillingPeriod period)
+    internal static (IReadOnlyList<ResidentStatement> Statements, bool IsPreview) GetStatements(BillingPeriod period)
     {
         if (period.Status != BillingPeriodStatus.Open)
             return (OrderByName(period.Statements), false);

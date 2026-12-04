@@ -19,10 +19,32 @@ public sealed class Expense : Entity
     /// <summary>Null when it was paid from the house account (Itaú).</summary>
     public Guid? PaidByResidentId { get; private set; }
 
+    public ExpenseSource Source { get; private set; }
+
+    /// <summary>Identifies the bank statement line it came from, so the same line is never imported twice.</summary>
+    public string? ExternalReference { get; private set; }
+
     public bool IsRent => Category == ExpenseCategory.Rent;
     public bool WasPaidByResident => PaidByResidentId.HasValue;
 
-    internal Expense(ExpenseCategory category, string description, Money amount, Guid? paidByResidentId)
+    internal Expense(
+        ExpenseCategory category,
+        string description,
+        Money amount,
+        Guid? paidByResidentId,
+        ExpenseSource source = ExpenseSource.Manual,
+        string? externalReference = null)
+    {
+        Guard.Against.EnumOutOfRange(source, nameof(source));
+        Description = null!; // set by Update below
+        Source = source;
+        ExternalReference = string.IsNullOrWhiteSpace(externalReference) ? null : externalReference.Trim();
+
+        Update(category, description, amount, paidByResidentId);
+    }
+
+    /// <summary>Every field can be corrected while the month is open (e.g. this month's electricity bill).</summary>
+    internal void Update(ExpenseCategory category, string description, Money amount, Guid? paidByResidentId)
     {
         Guard.Against.EnumOutOfRange(category, nameof(category));
 

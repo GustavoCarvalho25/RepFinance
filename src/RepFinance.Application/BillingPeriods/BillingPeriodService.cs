@@ -16,6 +16,7 @@ public sealed class BillingPeriodService(
     IBillingPeriodRepository billingPeriods,
     IResidentRepository residents,
     IRoomRepository rooms,
+    IRecurringExpenseRepository recurringExpenses,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
@@ -41,6 +42,12 @@ public sealed class BillingPeriodService(
         if (request.CopyOccupanciesFromPrevious && previous is not null)
             await CopyOccupanciesAsync(previous, period, cancellationToken);
 
+        if (request.IncludeRecurringExpenses)
+        {
+            foreach (var recurring in await recurringExpenses.ListAsync(onlyActive: true, cancellationToken))
+                period.AddExpense(recurring.Category, recurring.Description, recurring.DefaultAmount, source: ExpenseSource.Recurring);
+        }
+
         billingPeriods.Add(period);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -63,10 +70,35 @@ public sealed class BillingPeriodService(
         ChangeAsync(month, period => period.UnassignResident(residentId), cancellationToken);
 
     public Task<BillingPeriodDto> AddExpenseAsync(string month, AddExpenseRequest request, CancellationToken cancellationToken = default) =>
+        ChangeAsync(month, period => AddExpense(period, request), cancellationToken);
+
+    /// <summary>Imports several lines at once (e.g. the ones selected from the bank statement). All or nothing.</summary>
+    public Task<BillingPeriodDto> AddExpensesAsync(string month, IReadOnlyList<AddExpenseRequest> requests, CancellationToken cancellationToken = default)
+    {
+        if (requests.Count == 0)
+            throw new ArgumentException("Select at least one expense to import.", nameof(requests));
+
+        return ChangeAsync(
+            month,
+            period =>
+            {
+                foreach (var request in requests)
+                    AddExpense(period, request);
+            },
+            cancellationToken);
+    }
+
+    public Task<BillingPeriodDto> UpdateExpenseAsync(string month, Guid expenseId, UpdateExpenseRequest request, CancellationToken cancellationToken = default) =>
         ChangeAsync(
             month,
-            period => period.AddExpense(request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId),
+            period => period.UpdateExpense(expenseId, request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId),
             cancellationToken);
+
+    private static void AddExpense(BillingPeriod period, AddExpenseRequest request)
+    {
+        var source = request.ExternalReference is null ? ExpenseSource.Manual : ExpenseSource.BankStatement;
+        period.AddExpense(request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId, source, request.ExternalReference);
+    }
 
     public Task<BillingPeriodDto> RemoveExpenseAsync(string month, Guid expenseId, CancellationToken cancellationToken = default) =>
         ChangeAsync(month, period => period.RemoveExpense(expenseId), cancellationToken);

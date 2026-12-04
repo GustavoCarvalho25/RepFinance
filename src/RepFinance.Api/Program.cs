@@ -1,7 +1,11 @@
 using System.Text.Json.Serialization;
 using RepFinance.Api.Endpoints;
 using RepFinance.Api.ErrorHandling;
+using RepFinance.Application.BankStatements;
 using RepFinance.Application.BillingPeriods;
+using RepFinance.Application.Dashboard;
+using RepFinance.Application.ImportRules;
+using RepFinance.Application.RecurringExpenses;
 using RepFinance.Application.Residents;
 using RepFinance.Application.Rooms;
 using RepFinance.Infrastructure;
@@ -20,6 +24,10 @@ builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddScoped<ResidentService>();
 builder.Services.AddScoped<RoomService>();
 builder.Services.AddScoped<BillingPeriodService>();
+builder.Services.AddScoped<RecurringExpenseService>();
+builder.Services.AddScoped<ImportRuleService>();
+builder.Services.AddScoped<BankStatementService>();
+builder.Services.AddScoped<DashboardService>();
 builder.Services.AddSingleton(TimeProvider.System); // injectable clock: tests can replace it
 
 // CORS: in production the frontend (Render static site) lives on another domain than the API.
@@ -62,6 +70,8 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = Dat
 app.MapResidentEndpoints();
 app.MapRoomEndpoints();
 app.MapBillingPeriodEndpoints();
+app.MapSettingsEndpoints();
+app.MapInsightsEndpoints();
 
 app.Run();
 

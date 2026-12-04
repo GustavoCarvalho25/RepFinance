@@ -19,5 +19,10 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.Property(e => e.Description).HasMaxLength(200).IsRequired();
         builder.Property(e => e.Amount).IsRequired();
         builder.Property(e => e.PaidByResidentId);
+        builder.Property(e => e.Source).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(e => e.ExternalReference).HasMaxLength(64);
+
+        // Fast "was this statement line already imported?" lookups
+        builder.HasIndex(e => e.ExternalReference);
     }
 }

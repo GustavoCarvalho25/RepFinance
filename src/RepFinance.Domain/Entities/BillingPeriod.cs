@@ -87,15 +87,34 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         _occupancies.Remove(occupancy);
     }
 
-    public Expense AddExpense(ExpenseCategory category, string description, Money amount, Guid? paidByResidentId = null)
+    public Expense AddExpense(
+        ExpenseCategory category,
+        string description,
+        Money amount,
+        Guid? paidByResidentId = null,
+        ExpenseSource source = ExpenseSource.Manual,
+        string? externalReference = null)
     {
         EnsureIsOpen();
+        EnsurePayerLivesHere(paidByResidentId);
 
-        if (paidByResidentId is { } residentId && !IsOccupant(residentId))
-            throw new DomainException("Expenses can only be paid by residents assigned to this billing period.");
+        if (externalReference is not null && _expenses.Any(e => e.ExternalReference == externalReference.Trim()))
+            throw new DomainException("This bank statement line was already imported in this billing period.");
 
-        var expense = new Expense(category, description, amount, paidByResidentId);
+        var expense = new Expense(category, description, amount, paidByResidentId, source, externalReference);
         _expenses.Add(expense);
+        return expense;
+    }
+
+    public Expense UpdateExpense(Guid expenseId, ExpenseCategory category, string description, Money amount, Guid? paidByResidentId)
+    {
+        EnsureIsOpen();
+        EnsurePayerLivesHere(paidByResidentId);
+
+        var expense = _expenses.FirstOrDefault(e => e.Id == expenseId)
+            ?? throw new DomainException("Expense not found in this billing period.");
+
+        expense.Update(category, description, amount, paidByResidentId);
         return expense;
     }
 
@@ -178,6 +197,12 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     }
 
     private bool IsOccupant(Guid residentId) => _occupancies.Any(o => o.ResidentId == residentId);
+
+    private void EnsurePayerLivesHere(Guid? paidByResidentId)
+    {
+        if (paidByResidentId is { } residentId && !IsOccupant(residentId))
+            throw new DomainException("Expenses can only be paid by residents assigned to this billing period.");
+    }
 
     private void EnsureIsOpen()
     {

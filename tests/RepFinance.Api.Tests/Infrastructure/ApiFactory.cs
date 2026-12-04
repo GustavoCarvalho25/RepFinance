@@ -33,7 +33,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await using var scope = Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<RepFinanceDbContext>();
         await context.Database.ExecuteSqlRawAsync(
-            """TRUNCATE TABLE "BillingPeriods", "Residents", "Rooms" CASCADE;""");
+            """TRUNCATE TABLE "BillingPeriods", "Residents", "Rooms", "RecurringExpenses", "ImportRules" CASCADE;""");
     }
 
     async Task IAsyncLifetime.DisposeAsync()
