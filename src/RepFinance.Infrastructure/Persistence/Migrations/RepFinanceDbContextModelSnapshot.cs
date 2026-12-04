@@ -114,14 +114,84 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("ExternalReference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<Guid?>("PaidByResidentId")
                         .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RecurringExpenseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Manual");
 
                     b.HasKey("Id");
 
                     b.HasIndex("BillingPeriodId");
 
+                    b.HasIndex("ExternalReference");
+
                     b.ToTable("Expenses", (string)null);
+                });
+
+            modelBuilder.Entity("RepFinance.Domain.Entities.ImportRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Pattern")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Pattern")
+                        .IsUnique();
+
+                    b.ToTable("ImportRules", (string)null);
+                });
+
+            modelBuilder.Entity("RepFinance.Domain.Entities.RecurringExpense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal?>("DefaultAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RecurringExpenses", (string)null);
                 });
 
             modelBuilder.Entity("RepFinance.Domain.Entities.Resident", b =>
@@ -174,6 +244,40 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("RepFinance.Domain.Entities.BillingPeriod", b =>
                 {
+                    b.OwnsMany("RepFinance.Domain.Entities.ExpectedExpense", "ExpectedExpenses", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Id"));
+
+                            b1.Property<Guid>("BillingPeriodId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Category")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)");
+
+                            b1.Property<string>("Description")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)");
+
+                            b1.Property<Guid>("RecurringExpenseId")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("BillingPeriodId");
+
+                            b1.ToTable("ExpectedExpenses", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("BillingPeriodId");
+                        });
+
                     b.OwnsMany("RepFinance.Domain.Entities.Occupancy", "Occupancies", b1 =>
                         {
                             b1.Property<int>("Id")
@@ -279,6 +383,8 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("BillingPeriodId");
                         });
+
+                    b.Navigation("ExpectedExpenses");
 
                     b.Navigation("Occupancies");
 
