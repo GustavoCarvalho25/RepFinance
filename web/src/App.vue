@@ -23,6 +23,7 @@ const session = useSession()
 /** Residents only have their own page; treasurers (and platform admins) have everything. */
 const links = computed(() => (session.house?.role === 'Resident' ? residentLinks : treasurerLinks))
 const router = useRouter()
+const route = useRoute() // before anything below reads it (the colour watcher runs immediately)
 
 /** Switching house keeps the same screen (fechamento of one house → fechamento of the other). */
 function switchHouse(houseId: string) {
@@ -47,7 +48,6 @@ async function logout() {
 }
 
 const menuOpen = ref(false)
-const route = useRoute()
 
 /** Desktop only: the sidebar shrinks to its icons. Remembered in this browser. */
 const collapsed = ref(readCollapsed())
