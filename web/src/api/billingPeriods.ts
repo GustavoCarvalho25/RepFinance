@@ -78,8 +78,8 @@ export const billingPeriodsApi = {
   async reopen(month: string) {
     return (await http.post<BillingPeriod>(`${path(month)}/reopen`)).data
   },
-  async whatsAppMessage(month: string) {
-    return (await http.get<string>(`${path(month)}/whatsapp-message`, { responseType: 'text' })).data
+  async whatsAppMessage(month: string, includePix = false) {
+    return (await http.get<string>(`${path(month)}/whatsapp-message`, { responseType: 'text', params: { pix: includePix } })).data
   },
 }
 

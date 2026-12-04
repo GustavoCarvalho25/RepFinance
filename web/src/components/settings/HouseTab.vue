@@ -59,6 +59,25 @@ async function saveName() {
   await run(() => session.renameHouse(id, name.value.trim()), 'Nome salvo')
 }
 
+// ---------- Pix residents pay to ----------
+
+const pix = ref({ key: session.house?.pixKey ?? '', receiverName: session.house?.pixReceiverName ?? '', city: session.house?.pixCity ?? '' })
+watch(
+  () => session.house,
+  (h) => (pix.value = { key: h?.pixKey ?? '', receiverName: h?.pixReceiverName ?? '', city: h?.pixCity ?? '' }),
+)
+
+async function savePix() {
+  const id = session.houseId
+  if (!id) return
+  const { key, receiverName, city } = pix.value
+  const off = !key.trim()
+  await run(
+    () => session.setPix(id, off ? null : key.trim(), off ? null : receiverName.trim(), off ? null : city.trim()),
+    off ? 'Pix desligado' : 'Pix salvo',
+  )
+}
+
 // ---------- colours ----------
 
 const saved = computed(() => ({
@@ -137,6 +156,34 @@ async function saveColors() {
         </li>
       </ul>
     </section>
+
+    <form class="form-grid block" @submit.prevent="savePix">
+      <div>
+        <h3>Pix para receber</h3>
+        <p class="muted">
+          A chave em que os moradores pagam, de qualquer conta que você escolher. Com ela, cada morador vê em "Minha conta" um Pix
+          copia e cola (e QR code) com o valor exato dele, enquanto o mês aguarda os pagamentos. A mensagem do grupo também mostra a chave.
+        </p>
+      </div>
+      <div class="field">
+        <label for="pix-key">Chave Pix</label>
+        <InputText id="pix-key" v-model="pix.key" placeholder="E-mail, telefone (+55…), CPF ou chave aleatória" fluid />
+      </div>
+      <div class="pix-fields">
+        <div class="field">
+          <label for="pix-name">Nome de quem recebe</label>
+          <InputText id="pix-name" v-model="pix.receiverName" placeholder="Como aparece no banco" fluid />
+        </div>
+        <div class="field">
+          <label for="pix-city">Cidade</label>
+          <InputText id="pix-city" v-model="pix.city" placeholder="Ex.: Bauru" fluid />
+        </div>
+      </div>
+      <small class="muted">Para desligar, apague a chave e salve.</small>
+      <div>
+        <Button type="submit" label="Salvar Pix" :loading="busy" :disabled="!!pix.key.trim() && (!pix.receiverName.trim() || !pix.city.trim())" />
+      </div>
+    </form>
 
     <form class="form-grid block" @submit.prevent="saveColors">
       <div>
@@ -222,6 +269,18 @@ async function saveColors() {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.pix-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 640px) {
+  .pix-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .presets {

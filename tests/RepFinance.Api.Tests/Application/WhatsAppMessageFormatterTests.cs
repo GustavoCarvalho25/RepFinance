@@ -47,6 +47,23 @@ public class WhatsAppMessageFormatterTests
         message.Should().Contain("• Tonny: recebe R$ 50,00 (reembolso de R$ 460,00)");
     }
 
+    [Fact]
+    public void Format_WithTheHousePix_ShowsTheKey_AndEachOnesCodeWhenAsked()
+    {
+        // Arrange
+        ResidentStatement[] statements = [Statement("Ana", subtotal: 500m), Statement("Beto", subtotal: 400m, reimbursements: 460m)];
+        var pix = ("casa@exemplo.com", "Ana Souza", "Bauru");
+
+        // Act
+        var simple = WhatsAppMessageFormatter.Format(new ReferenceMonth(2026, 11), new Money(900m), statements, pix);
+        var withCodes = WhatsAppMessageFormatter.Format(new ReferenceMonth(2026, 11), new Money(900m), statements, pix, includePixCodes: true);
+
+        // Assert
+        simple.Should().Contain("Pix: casa@exemplo.com (Ana Souza)").And.Contain("Minha conta").And.NotContain("br.gov.bcb.pix");
+        withCodes.Should().Contain("5406510.00"); // Ana's exact amount (500 + 10 kitty) in her code
+        withCodes.Split("br.gov.bcb.pix").Should().HaveCount(2); // only Ana: Beto receives money back
+    }
+
     private static ResidentStatement Statement(string name, decimal subtotal, decimal fines = 0m, decimal reimbursements = 0m) =>
         new(
             ResidentId: Guid.NewGuid(),

@@ -57,6 +57,11 @@ export const useSession = defineStore('session', () => {
     await load()
   }
 
+  async function setPix(id: string, key: string | null, receiverName: string | null, city: string | null) {
+    await http.put<House>(`/api/houses/${id}/pix`, { key, receiverName, city })
+    await load()
+  }
+
   function selectHouse(id: string | null) {
     houseId.value = id
     setActiveHouse(id)
@@ -84,5 +89,5 @@ export const useSession = defineStore('session', () => {
     selectHouse(null)
   }
 
-  return { me, loaded, houses, house, houseId, load, login, register, logout, createHouse, renameHouse, changeColors, selectHouse, preferredHouseId, clear }
+  return { me, loaded, houses, house, houseId, load, login, register, logout, createHouse, renameHouse, changeColors, setPix, selectHouse, preferredHouseId, clear }
 })
