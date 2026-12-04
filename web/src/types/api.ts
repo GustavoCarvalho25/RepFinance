@@ -246,6 +246,8 @@ export interface CashFlowMonth {
   balance: number
   /** False for imported months without expenses: payments only, kept out of the balance. */
   detailed: boolean
+  /** Purchases residents paid themselves, discounted from their rent: part of both in and out. */
+  advances: number
 }
 
 export interface CashFlow {
@@ -253,7 +255,7 @@ export interface CashFlow {
   balance: number
 }
 
-export type CashFlowKind = 'Payment' | 'Refund' | 'Bill' | 'PersonalAccount' | 'ResidentPurchase' | 'ToPay'
+export type CashFlowKind = 'Payment' | 'Refund' | 'Bill' | 'PersonalAccount' | 'Advance' | 'ToPay'
 
 export interface CashFlowLine {
   date: string | null

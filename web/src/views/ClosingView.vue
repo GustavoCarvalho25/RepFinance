@@ -42,6 +42,11 @@ const importDialog = ref(false)
 const whatsAppDialog = ref(false)
 
 const isOpen = computed(() => period.value?.status === 'Open')
+
+/** Bills residents paid out of their own pocket: already discounted from their rent (an advance of it). */
+const advances = computed(() => (period.value?.statements ?? []).reduce((sum, s) => sum + s.reimbursements, 0))
+/** Rent view, as in the spreadsheet: what lands in the account plus what was advanced. */
+const collected = computed(() => (period.value?.totalDue ?? 0) + advances.value)
 const month = computed(() => period.value?.referenceMonth ?? '')
 
 onMounted(async () => {
@@ -423,8 +428,14 @@ const adjustmentRows = computed(() =>
         </Column>
       </DataTable>
       <dl class="totals">
-        <div><dt>Total a receber</dt><dd>{{ formatCurrency(period.totalDue) }}</dd></div>
-        <div><dt>Moradores</dt><dd>{{ period.occupancies.length }}</dd></div>
+        <div v-tooltip.top="'Visão do aluguel, como na planilha: o que cada um paga mais o que já adiantou pagando contas da rep.'">
+          <dt>Arrecadado</dt><dd>{{ formatCurrency(collected) }}</dd>
+        </div>
+        <div v-if="advances" v-tooltip.top="'Contas que moradores pagaram do bolso e foram descontadas do aluguel deles.'">
+          <dt>Já adiantado</dt><dd class="muted">{{ formatCurrency(advances) }}</dd>
+        </div>
+        <div><dt>Cai na conta</dt><dd>{{ formatCurrency(period.totalDue) }}</dd></div>
+        <div><dt>Sobra</dt><dd :class="collected - period.totalExpenses >= 0 ? 'is-paid' : 'is-owing'">{{ formatCurrency(collected - period.totalExpenses) }}</dd></div>
       </dl>
     </section>
 

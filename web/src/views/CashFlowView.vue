@@ -57,11 +57,12 @@ const kindLabels: Record<CashFlowKind, { label: string; severity: 'success' | 'd
   Refund: { label: 'Reembolso', severity: 'info' },
   Bill: { label: 'Saída', severity: 'danger' },
   PersonalAccount: { label: 'Conta pessoal', severity: 'secondary' },
-  ResidentPurchase: { label: 'Descontado no aluguel', severity: 'secondary' },
+  Advance: { label: 'Adiantamento', severity: 'info' },
   ToPay: { label: 'A pagar', severity: 'warn' },
 }
 
 const counted = (kind: CashFlowKind) => kind === 'Payment' || kind === 'Refund' || kind === 'Bill'
+const advanceHint = 'Pago por um morador e descontado do aluguel dele: conta como entrada e como saída, sem mudar o resultado.'
 
 const monthFilters = useTableFilters('_month', '_status', '_in', '_out', '_net', '_toPay', '_balance')
 const monthRows = computed(() =>
@@ -96,9 +97,9 @@ const hasUndetailed = computed(() => (cashFlow.value?.months ?? []).some((m) => 
     <div>
       <h1>Fluxo de caixa</h1>
       <p>
-        O que entrou e saiu da conta da rep em cada mês. Entram os aluguéis pagos; saem as contas pagas pela conta da
-        rep e os reembolsos. Compras que um morador pagou do bolso foram descontadas do aluguel dele e não passam pela
-        conta.
+        O que entrou e saiu em cada mês, como na aba "Contas do Mês". Entram os aluguéis pagos; saem as contas e os
+        reembolsos. Quando um morador paga uma conta da rep do bolso, o valor é um adiantamento do aluguel: entra e sai
+        ao mesmo tempo.
       </p>
     </div>
   </header>
@@ -140,7 +141,10 @@ const hasUndetailed = computed(() => (cashFlow.value?.months ?? []).some((m) => 
         </Column>
         <Column header="Entradas" class="col-money" filter-field="_in" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
-          <template #body="{ data }"><span class="is-paid">{{ formatCurrency(data.in) }}</span></template>
+          <template #body="{ data }">
+            <span class="is-paid">{{ formatCurrency(data.in) }}</span>
+            <small v-if="data.advances" v-tooltip.top="advanceHint" class="advance-note">{{ formatCurrency(data.advances) }} em adiantamentos</small>
+          </template>
         </Column>
         <Column header="Saídas" class="col-money" filter-field="_out" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
@@ -177,6 +181,10 @@ const hasUndetailed = computed(() => (cashFlow.value?.months ?? []).some((m) => 
         <div><dt>Saídas</dt><dd class="is-owing">{{ formatCurrency(detail.summary.out) }}</dd></div>
         <div><dt>Resultado</dt><dd>{{ formatCurrency(detail.summary.net) }}</dd></div>
       </dl>
+      <p v-if="detail.summary.advances" class="muted advance-text">
+        Entradas e saídas incluem {{ formatCurrency(detail.summary.advances) }} em adiantamentos (contas que um morador pagou e
+        foram descontadas do aluguel dele). No extrato, entra e sai {{ formatCurrency(detail.summary.advances) }} a menos.
+      </p>
       <DataTable :value="lineRows" size="small" scrollable scroll-height="55vh" v-model:filters="lineFilters" filter-display="row">
         <Column header="Data" filter-field="_date" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
@@ -197,7 +205,8 @@ const hasUndetailed = computed(() => (cashFlow.value?.months ?? []).some((m) => 
         <Column header="Valor" class="col-money" filter-field="_amount" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
-            <span :class="counted(data.kind) ? (data.amount >= 0 ? 'is-paid' : 'is-owing') : 'muted'">{{ formatCurrency(data.amount) }}</span>
+            <span v-if="data.kind === 'Advance'" v-tooltip.top="advanceHint" class="is-refund">± {{ formatCurrency(data.amount) }}</span>
+            <span v-else :class="counted(data.kind) ? (data.amount >= 0 ? 'is-paid' : 'is-owing') : 'muted'">{{ formatCurrency(data.amount) }}</span>
           </template>
         </Column>
       </DataTable>
@@ -231,6 +240,18 @@ const hasUndetailed = computed(() => (cashFlow.value?.months ?? []).some((m) => 
 
 .chart {
   height: 300px;
+}
+
+.advance-note {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: normal;
+}
+
+.advance-text {
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
 }
 
 .clickable :deep(tbody tr) {
