@@ -16,5 +16,6 @@ internal sealed class ImportRuleConfiguration : IEntityTypeConfiguration<ImportR
         builder.HasIndex(r => r.Pattern).IsUnique();
         builder.Property(r => r.Category).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(r => r.Description).HasMaxLength(200);
+        builder.Property(r => r.Ignore).IsRequired().HasDefaultValue(false);
     }
 }

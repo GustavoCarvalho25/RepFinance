@@ -13,6 +13,7 @@ internal sealed class BillingPeriodRepository(RepFinanceDbContext context) : IBi
         context.BillingPeriods
             .Include(b => b.Expenses)
             .Include(b => b.Adjustments)
+            .Include(b => b.Payments)
             .AsSplitQuery(); // one query per collection instead of a big cartesian JOIN
 
     public Task<BillingPeriod?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -36,12 +37,23 @@ internal sealed class BillingPeriodRepository(RepFinanceDbContext context) : IBi
         if (references.Count == 0)
             return new HashSet<string>();
 
-        var imported = await context.Set<Expense>()
+        // A line is "used" when it became an expense, proved that a bill was paid, or proved a resident's payment.
+        var asExpense = await context.Set<Expense>()
             .Where(e => e.ExternalReference != null && references.Contains(e.ExternalReference))
             .Select(e => e.ExternalReference!)
             .ToListAsync(cancellationToken);
 
-        return imported.ToHashSet();
+        var asPaidBill = await context.Set<Expense>()
+            .Where(e => e.PaymentReference != null && references.Contains(e.PaymentReference))
+            .Select(e => e.PaymentReference!)
+            .ToListAsync(cancellationToken);
+
+        var asPayment = await context.Set<Payment>()
+            .Where(p => p.ExternalReference != null && references.Contains(p.ExternalReference))
+            .Select(p => p.ExternalReference!)
+            .ToListAsync(cancellationToken);
+
+        return asExpense.Concat(asPaidBill).Concat(asPayment).ToHashSet();
     }
 
     public void Add(BillingPeriod billingPeriod) => context.BillingPeriods.Add(billingPeriod);

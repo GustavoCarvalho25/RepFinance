@@ -27,7 +27,12 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
 
         builder.Property(e => e.RecurringExpenseId);
 
+        builder.Property(e => e.PaidOn);
+        builder.Property(e => e.PaymentReference).HasMaxLength(64);
+        builder.Property(e => e.PaidFromPersonalAccount).IsRequired().HasDefaultValue(false);
+
         // Fast "was this statement line already imported?" lookups
         builder.HasIndex(e => e.ExternalReference);
+        builder.HasIndex(e => e.PaymentReference);
     }
 }

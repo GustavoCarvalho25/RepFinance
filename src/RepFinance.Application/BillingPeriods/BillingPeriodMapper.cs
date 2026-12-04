@@ -45,7 +45,9 @@ internal static class BillingPeriodMapper
                     e.PaidByResidentId is { } id ? names.GetValueOrDefault(id) : null,
                     e.Source.ToString(),
                     e.ExternalReference,
-                    e.RecurringExpenseId))
+                    e.RecurringExpenseId,
+                    e.PaidOn,
+                    e.PaidFromPersonalAccount))
                 .ToList(),
             PendingExpenses: period.PendingExpenses
                 .OrderBy(p => p.Description)
@@ -63,7 +65,8 @@ internal static class BillingPeriodMapper
                 .ToList(),
             StatementsArePreview: isPreview,
             Statements: statements.Select(ToDto).ToList(),
-            TotalDue: statements.Sum(s => s.AmountDue).Amount);
+            TotalDue: statements.Sum(s => s.AmountDue).Amount,
+            IsSettled: period.IsSettled);
     }
 
     public static StatementDto ToDto(ResidentStatement statement) => new(

@@ -23,9 +23,9 @@ internal static class ResidentEndpoints
             })
             .WithSummary("Registers a new resident");
 
-        group.MapPut("/{id:guid}", async (Guid id, RenameResidentRequest request, ResidentService service, CancellationToken ct) =>
-                TypedResults.Ok(await service.RenameAsync(id, request, ct)))
-            .WithSummary("Renames a resident");
+        group.MapPut("/{id:guid}", async (Guid id, UpdateResidentRequest request, ResidentService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.UpdateAsync(id, request, ct)))
+            .WithSummary("Renames a resident and sets how their name shows up in the bank statement");
 
         group.MapPost("/{id:guid}/deactivate", async (Guid id, ResidentService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.DeactivateAsync(id, ct)))

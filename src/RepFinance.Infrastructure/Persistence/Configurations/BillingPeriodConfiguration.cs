@@ -44,6 +44,12 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
             .IsRequired()
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasMany(b => b.Payments)
+            .WithOne()
+            .HasForeignKey(ForeignKey)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+
         // Snapshots without identity → owned collections. They only exist inside a BillingPeriod
         // and are always loaded with it.
         builder.OwnsMany(b => b.Occupancies, occupancy =>
@@ -83,6 +89,7 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
         // The collections are read-only properties; EF writes through the private backing fields.
         builder.Navigation(b => b.Expenses).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(b => b.Adjustments).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(b => b.Payments).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(b => b.Occupancies).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(b => b.Statements).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(b => b.ExpectedExpenses).UsePropertyAccessMode(PropertyAccessMode.Field);

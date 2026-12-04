@@ -13,7 +13,7 @@ public sealed class ImportRuleService(IImportRuleRepository rules, IUnitOfWork u
 
     public async Task<ImportRuleDto> CreateAsync(SaveImportRuleRequest request, CancellationToken cancellationToken = default)
     {
-        var rule = new ImportRule(request.Pattern, request.Category, request.Description);
+        var rule = new ImportRule(request.Pattern, request.Category, request.Description, request.Ignore);
         await EnsureUniqueAsync(rule.Pattern, exceptId: null, cancellationToken);
 
         rules.Add(rule);
@@ -25,7 +25,7 @@ public sealed class ImportRuleService(IImportRuleRepository rules, IUnitOfWork u
     {
         var rule = await FindAsync(id, cancellationToken);
 
-        rule.Update(request.Pattern, request.Category, request.Description);
+        rule.Update(request.Pattern, request.Category, request.Description, request.Ignore);
         await EnsureUniqueAsync(rule.Pattern, exceptId: id, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
