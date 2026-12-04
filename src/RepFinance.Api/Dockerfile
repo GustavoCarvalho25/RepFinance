@@ -7,6 +7,7 @@ WORKDIR /src
 # Copy only project files first so "restore" is cached between builds
 COPY Directory.Build.props Directory.Packages.props ./
 COPY src/RepFinance.Domain/RepFinance.Domain.csproj src/RepFinance.Domain/
+COPY src/RepFinance.Infrastructure/RepFinance.Infrastructure.csproj src/RepFinance.Infrastructure/
 COPY src/RepFinance.Api/RepFinance.Api.csproj src/RepFinance.Api/
 RUN dotnet restore src/RepFinance.Api/RepFinance.Api.csproj
 

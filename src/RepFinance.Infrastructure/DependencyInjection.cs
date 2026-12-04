@@ -1,0 +1,28 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using RepFinance.Domain.Repositories;
+using RepFinance.Domain.SeedWork;
+using RepFinance.Infrastructure.Persistence;
+using RepFinance.Infrastructure.Persistence.Repositories;
+
+namespace RepFinance.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+
+        // AddDbContext registers the context as Scoped: one instance per HTTP request.
+        // (In RefactorScore repositories were Singletons, which is fine for MongoClient but would
+        // share a single DbContext across all requests here.)
+        services.AddDbContext<RepFinanceDbContext>(options => options.UseNpgsql(connectionString));
+
+        services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<RepFinanceDbContext>());
+        services.AddScoped<IBillingPeriodRepository, BillingPeriodRepository>();
+        services.AddScoped<IResidentRepository, ResidentRepository>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
+
+        return services;
+    }
+}

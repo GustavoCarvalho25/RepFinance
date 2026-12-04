@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using RepFinance.Domain.Entities;
+using RepFinance.Domain.Repositories;
+using RepFinance.Domain.ValueObjects;
+
+namespace RepFinance.Infrastructure.Persistence.Repositories;
+
+// No try/catch + log + rethrow here: exceptions bubble up to a single handler in the API (phase 4).
+internal sealed class BillingPeriodRepository(RepFinanceDbContext context) : IBillingPeriodRepository
+{
+    // Owned collections (occupancies, statements) are always loaded; entity children need Include.
+    private IQueryable<BillingPeriod> Aggregate =>
+        context.BillingPeriods
+            .Include(b => b.Expenses)
+            .Include(b => b.Adjustments)
+            .AsSplitQuery(); // one query per collection instead of a big cartesian JOIN
+
+    public Task<BillingPeriod?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Aggregate.FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
+
+    public Task<BillingPeriod?> GetByReferenceMonthAsync(ReferenceMonth referenceMonth, CancellationToken cancellationToken = default) =>
+        Aggregate.FirstOrDefaultAsync(b => b.ReferenceMonth == referenceMonth, cancellationToken);
+
+    public Task<BillingPeriod?> GetLatestAsync(CancellationToken cancellationToken = default) =>
+        Aggregate.OrderByDescending(b => b.ReferenceMonth).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<bool> ExistsAsync(ReferenceMonth referenceMonth, CancellationToken cancellationToken = default) =>
+        context.BillingPeriods.AnyAsync(b => b.ReferenceMonth == referenceMonth, cancellationToken);
+
+    public void Add(BillingPeriod billingPeriod) => context.BillingPeriods.Add(billingPeriod);
+}
