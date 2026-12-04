@@ -88,7 +88,9 @@ public static partial class ItauStatementLayoutParser
                 lines.Add([word]);
         }
 
-        return lines;
+        // Words were added ordered by height first; inside a line only the horizontal order matters.
+        // In a real PDF "PIX" and "ENVIADO" can differ by a fraction of a point, which put them in reverse order.
+        return lines.Select(line => line.OrderBy(w => w.Left).ToList()).ToList();
     }
 
     private static bool IsHeader(List<StatementWord> line) =>

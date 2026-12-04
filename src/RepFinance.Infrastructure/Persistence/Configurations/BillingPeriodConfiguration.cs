@@ -86,6 +86,9 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
             expected.Property(x => x.Category).HasConversion<string>().HasMaxLength(30).IsRequired();
         });
 
+        // Calculated from ExpectedExpenses and Expenses: nothing to store.
+        builder.Ignore(b => b.PendingExpenses);
+
         // The collections are read-only properties; EF writes through the private backing fields.
         builder.Navigation(b => b.Expenses).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(b => b.Adjustments).UsePropertyAccessMode(PropertyAccessMode.Field);
