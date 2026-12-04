@@ -12,6 +12,7 @@ import { router } from './router'
 import { RepFinancePreset } from './theme'
 import { ptBR } from './locale'
 import './assets/main.css'
+import { labelTableCells } from './utils/mobileTables'
 
 createApp(App)
   .use(createPinia())
@@ -24,3 +25,5 @@ createApp(App)
   .use(ConfirmationService)
   .directive('tooltip', Tooltip)
   .mount('#app')
+
+labelTableCells()

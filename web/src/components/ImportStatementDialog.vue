@@ -98,7 +98,7 @@ async function importSelected() {
         Nenhuma saída nova: tudo já foi lançado, conferido ou é ignorado por uma regra.
       </Message>
 
-      <DataTable v-if="rows.length" v-model:selection="selected" :value="rows" data-key="reference" size="small" scrollable scroll-height="50vh">
+      <DataTable v-if="rows.length" v-model:selection="selected" :value="rows" data-key="reference" size="small" scrollable class="keep-table" scroll-height="50vh">
         <Column selection-mode="multiple" header-style="width: 3rem" />
         <Column header="Data">
           <template #body="{ data }">{{ formatDate(data.date) }}</template>

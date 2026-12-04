@@ -28,4 +28,11 @@ const options = computed(() =>
 .month-switcher {
   min-width: 15rem;
 }
+
+@media (max-width: 640px) {
+  .month-switcher {
+    min-width: 0;
+    width: 100%;
+  }
+}
 </style>
