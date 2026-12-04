@@ -8,7 +8,11 @@ namespace RepFinance.Application.Houses;
 
 /// <param name="Role">The caller's role in the house; null when a platform admin sees a house they are not a member of.</param>
 /// <param name="PrimaryColor">The house's main colour (#RRGGBB) or null for RepFin's default; same for <paramref name="SidebarColor"/>.</param>
-public sealed record HouseDto(Guid Id, string Name, string Slug, string? Role, int MemberCount, string? PrimaryColor, string? SidebarColor);
+public sealed record HouseDto(
+    Guid Id, string Name, string Slug, string? Role, int MemberCount, string? PrimaryColor, string? SidebarColor,
+    string? PixKey = null, string? PixReceiverName = null, string? PixCity = null);
+
+public sealed record SetPixRequest(string? Key, string? ReceiverName, string? City);
 
 public sealed record ChangeHouseColorsRequest(string? PrimaryColor, string? SidebarColor);
 
@@ -48,6 +52,10 @@ public sealed class HouseService(IHouseRepository houses, IUnitOfWork unitOfWork
     public Task<HouseDto> ChangeColorsAsync(Guid houseId, ChangeHouseColorsRequest request, CancellationToken cancellationToken = default) =>
         ChangeAsync(houseId, house => house.ChangeColors(request.PrimaryColor, request.SidebarColor), cancellationToken);
 
+    /// <summary>The Pix residents pay to (the treasurer's choice of key).</summary>
+    public Task<HouseDto> SetPixAsync(Guid houseId, SetPixRequest request, CancellationToken cancellationToken = default) =>
+        ChangeAsync(houseId, house => house.SetPix(request.Key, request.ReceiverName, request.City), cancellationToken);
+
     /// <summary>Changes to the house itself: its treasurers and platform admins only.</summary>
     private async Task<HouseDto> ChangeAsync(Guid houseId, Action<House> change, CancellationToken cancellationToken)
     {
@@ -74,5 +82,6 @@ public sealed class HouseService(IHouseRepository houses, IUnitOfWork unitOfWork
     private Guid RequireUser() => currentUser.UserId ?? throw new ForbiddenException("Sign in first.");
 
     private static HouseDto ToDto(House house, Guid userId) =>
-        new(house.Id, house.Name, house.Slug, house.RoleOf(userId)?.ToString(), house.Members.Count, house.PrimaryColor, house.SidebarColor);
+        new(house.Id, house.Name, house.Slug, house.RoleOf(userId)?.ToString(), house.Members.Count, house.PrimaryColor, house.SidebarColor,
+            house.PixKey, house.PixReceiverName, house.PixCity);
 }

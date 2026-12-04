@@ -18,8 +18,10 @@ public sealed class BillingPeriodService(
     IRoomRepository rooms,
     IRecurringExpenseRepository recurringExpenses,
     IResidentPurchaseRepository purchases,
+    IHouseRepository houses,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
+    ICurrentHouse currentHouse,
     TimeProvider timeProvider)
 {
     public async Task<IReadOnlyList<BillingPeriodSummaryDto>> ListAsync(CancellationToken cancellationToken = default) =>
@@ -209,14 +211,17 @@ public sealed class BillingPeriodService(
     public Task<BillingPeriodDto> ReopenAsync(string month, CancellationToken cancellationToken = default) =>
         ChangeAsync(month, period => period.Reopen(), cancellationToken);
 
-    public async Task<string> GetWhatsAppMessageAsync(string month, CancellationToken cancellationToken = default)
+    public async Task<string> GetWhatsAppMessageAsync(string month, bool includePixCodes = false, CancellationToken cancellationToken = default)
     {
         var period = await FindAsync(month, cancellationToken);
 
         if (period.Status == BillingPeriodStatus.Open)
             throw new DomainException($"Publish {period.ReferenceMonth} before sending the message to the group.");
 
-        return WhatsAppMessageFormatter.Format(period.ReferenceMonth, period.TotalExpenses, period.Statements);
+        var house = currentHouse.HouseId is { } id ? await houses.GetByIdAsync(id, cancellationToken) : null;
+        var pix = house is { PixKey: { } key } ? (key, house.PixReceiverName ?? house.Name, house.PixCity ?? "") : ((string, string, string)?)null;
+
+        return WhatsAppMessageFormatter.Format(period.ReferenceMonth, period.TotalExpenses, period.Statements, pix, includePixCodes);
     }
 
     private async Task CopyOccupanciesAsync(BillingPeriod previous, BillingPeriod period, CancellationToken cancellationToken)
