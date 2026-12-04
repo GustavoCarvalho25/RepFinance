@@ -91,12 +91,12 @@ public class SplitRulesTests
         var resident = new Resident("Ana");
         period.AssignResident(resident, new Room("Grande", new RoomScore(8m), 1));
 
-        // Act
+        // Act + Assert: without Ana's amount it cannot be published
         var publish = () => period.Publish(DateTimeOffset.UnixEpoch);
-        period.SetOccupancySplit(resident.Id, new Money(900m), null);
-
-        // Assert: no rent expense is needed with a fixed rent
         publish.Should().Throw<Exceptions.DomainException>().WithMessage("*fixed amount*Ana*");
+
+        // With it, it can (no rent expense is needed with a fixed rent)
+        period.SetOccupancySplit(resident.Id, new Money(900m), null);
         period.Publish(DateTimeOffset.UnixEpoch);
         period.Statements.Single().AmountDue.Should().Be(new Money(900m));
     }
