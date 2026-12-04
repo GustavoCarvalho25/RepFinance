@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useConfirm } from 'primevue/useconfirm'
+import { useToast } from 'primevue/usetoast'
 import Button from 'primevue/button'
 import DataTable, { type DataTableCellEditCompleteEvent } from 'primevue/datatable'
 import Column from 'primevue/column'
@@ -29,6 +30,7 @@ import { adjustmentLabels, categoryLabels, categoryOptions, formatCurrency, form
 const props = defineProps<{ month?: string }>()
 const router = useRouter()
 const confirm = useConfirm()
+const toast = useToast()
 const { busy, run } = useAction()
 const { months, loaded, load: loadMonths, latest, nextToOpen } = useMonths()
 
@@ -251,6 +253,42 @@ function reopen() {
   })
 }
 
+/** Throws the open month away, e.g. to open it again after registering the recurring bills. */
+function deleteMonth() {
+  const p = period.value
+  if (!p) return
+  confirm.require({
+    header: `Excluir ${formatMonth(p.referenceMonth)}`,
+    message: 'O mês aberto e tudo que foi lançado nele (despesas, moradores do mês, multas) serão apagados. Não dá para desfazer.',
+    acceptProps: { label: 'Excluir mês', severity: 'danger' },
+    rejectProps: { label: 'Cancelar', text: true },
+    accept: async () => {
+      const ok = await run(() => billingPeriodsApi.remove(p.referenceMonth).then(() => true), `${formatMonth(p.referenceMonth)} excluído`)
+      if (!ok) return
+      await loadMonths()
+      period.value = null
+      router.push({ name: 'closing', params: { month: '' } })
+      await showMonth()
+    },
+  })
+}
+
+/** Recurring bills registered after the month was opened. */
+async function bringRecurring() {
+  const p = period.value
+  if (!p) return
+  const before = p.expenses.length + p.pendingExpenses.length
+  const updated = await run(() => billingPeriodsApi.bringRecurring(p.referenceMonth))
+  if (!updated) return
+  const added = updated.expenses.length + updated.pendingExpenses.length - before
+  replace(updated)
+  toast.add({
+    severity: added > 0 ? 'success' : 'info',
+    summary: added > 0 ? `${added} conta(s) fixa(s) trazida(s)` : 'Todas as contas fixas já estão no mês',
+    life: 3000,
+  })
+}
+
 // ---------- column filters (by the text each cell shows) ----------
 
 const expenseFilters = useTableFilters('description', '_category', '_payer', '_source', '_amount')
@@ -302,6 +340,7 @@ const adjustmentRows = computed(() =>
       <div class="actions">
         <MonthSwitcher :months="months" :model-value="period.referenceMonth" @update:model-value="switchMonth" />
         <Button label="Exportar" icon="pi pi-file-excel" severity="secondary" text @click="exportDialog = true" />
+        <Button v-if="isOpen" label="Excluir mês" icon="pi pi-trash" severity="danger" text @click="deleteMonth" />
         <Button label="Abrir mês" icon="pi pi-plus" severity="secondary" outlined @click="openDialog = true" />
       </div>
     </header>
@@ -323,6 +362,7 @@ const adjustmentRows = computed(() =>
       <div class="panel-header">
         <h2>Despesas</h2>
         <div class="actions">
+          <Button v-if="isOpen" label="Trazer contas fixas" icon="pi pi-replay" severity="secondary" text @click="bringRecurring" />
           <Button v-if="isOpen" label="Lançar do extrato" icon="pi pi-file-import" severity="secondary" text @click="importDialog = true" />
           <Button v-if="isOpen" label="Publicar" icon="pi pi-send" :disabled="period.pendingExpenses.length > 0" @click="publish" />
           <Button v-if="!isOpen" label="Mensagem do grupo" icon="pi pi-whatsapp" severity="secondary" @click="whatsAppDialog = true" />

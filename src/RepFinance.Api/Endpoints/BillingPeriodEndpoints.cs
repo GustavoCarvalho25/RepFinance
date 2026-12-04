@@ -28,6 +28,17 @@ internal static class BillingPeriodEndpoints
             .WithSummary("Opens a new month (copies settings and occupancies from the previous one)");
 
         // Occupancies
+        group.MapDelete("/{month}", async (string month, BillingPeriodService service, CancellationToken ct) =>
+            {
+                await service.DeleteAsync(month, ct);
+                return TypedResults.NoContent();
+            })
+            .WithSummary("Deletes an open month (nothing published or paid yet)");
+
+        group.MapPost("/{month}/recurring-expenses", async (string month, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.BringRecurringExpensesAsync(month, ct)))
+            .WithSummary("Brings the recurring bills registered after the month was opened");
+
         group.MapPost("/{month}/occupancies", async (string month, AssignResidentRequest request, BillingPeriodService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.AssignResidentAsync(month, request, ct)))
             .WithSummary("Puts a resident in a room for this month");

@@ -25,4 +25,6 @@ public interface IBillingPeriodRepository
     Task<IReadOnlySet<string>> GetImportedReferencesAsync(IReadOnlyCollection<string> references, CancellationToken cancellationToken = default);
 
     void Add(BillingPeriod billingPeriod);
+
+    void Remove(BillingPeriod billingPeriod);
 }
