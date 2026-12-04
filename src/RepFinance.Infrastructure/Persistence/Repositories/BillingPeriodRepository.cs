@@ -61,4 +61,6 @@ internal sealed class BillingPeriodRepository(RepFinanceDbContext context) : IBi
     }
 
     public void Add(BillingPeriod billingPeriod) => context.BillingPeriods.Add(billingPeriod);
+
+    public void Remove(BillingPeriod billingPeriod) => context.BillingPeriods.Remove(billingPeriod);
 }
