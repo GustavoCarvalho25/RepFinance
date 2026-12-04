@@ -14,7 +14,12 @@ public sealed record HistoricalMonth(
     IReadOnlyList<HistoricalExpense> Expenses,
     IReadOnlyList<HistoricalPayment> Payments);
 
-public sealed record HistoricalResident(Guid ResidentId, string Name, Money AmountDue);
+/// <param name="Share">Their part of the month's expenses, as the spreadsheet recorded it (before discounts).</param>
+/// <param name="Reimbursements">What they bought for the house themselves, discounted from what they pay.</param>
+public sealed record HistoricalResident(Guid ResidentId, string Name, Money Share, Money Reimbursements)
+{
+    public Money AmountDue => Share - Reimbursements;
+}
 
 /// <param name="PaidByResidentId">Null when paid from the house account.</param>
 public sealed record HistoricalExpense(ExpenseCategory Category, string Description, Money Amount, Guid? PaidByResidentId);

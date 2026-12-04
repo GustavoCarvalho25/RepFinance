@@ -11,7 +11,16 @@ public sealed record HistoryImportPreviewDto(
     IReadOnlyList<ImportMonthDto> Months,
     IReadOnlyList<ImportNameDto> Names,
     IReadOnlyList<ImportDescriptionDto> Descriptions,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    /// <summary>Rooms of tab 3, with who lives in each one now (they go into the open month).</summary>
+    public IReadOnlyList<ImportRoomDto> Rooms { get; init; } = [];
+    public decimal? SharedAreaPercent { get; init; }
+    public decimal? KittyPerResident { get; init; }
+}
+
+/// <param name="Exists">A room with this name is already registered: its score and capacity are updated.</param>
+public sealed record ImportRoomDto(string Name, decimal Score, int Capacity, IReadOnlyList<string> Residents, bool Exists);
 
 /// <param name="Outcome">"Closed" (with what each one paid), "Open" (only expenses: finish it here) or "Exists" (skipped).</param>
 public sealed record ImportMonthDto(string ReferenceMonth, int ResidentCount, decimal TotalPaid, int ExpenseCount, decimal TotalExpenses, string Outcome);

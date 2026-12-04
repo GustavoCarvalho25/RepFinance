@@ -16,7 +16,7 @@ public class HistoricalImportTests
         // Arrange
         var month = new HistoricalMonth(
             new ReferenceMonth(2024, 3),
-            [new HistoricalResident(Ana, "Ana", new Money(500m)), new HistoricalResident(Beto, "Beto", new Money(450m))],
+            [new HistoricalResident(Ana, "Ana", new Money(500m), Money.Zero), new HistoricalResident(Beto, "Beto", new Money(480m), new Money(30m))],
             [
                 new HistoricalExpense(ExpenseCategory.Rent, "Aluguel", new Money(800m), null),
                 new HistoricalExpense(ExpenseCategory.Groceries, "Compras", new Money(30m), Beto)
@@ -37,6 +37,7 @@ public class HistoricalImportTests
         period.BalanceOf(Ana).Should().Be(Money.Zero);
         period.Expenses.Single(e => e.IsRent).IsPaid.Should().BeTrue();
         period.Expenses.Single(e => !e.IsRent).PaidByResidentId.Should().Be(Beto);
+        period.Statements.Single(st => st.ResidentId == Beto).AmountDue.Should().Be(new Money(450m)); // 480 − 30 bought
     }
 
     [Fact]
@@ -56,7 +57,7 @@ public class HistoricalImportTests
     public void Reopen_AnImportedClosedMonth_ShouldThrow()
     {
         var period = BillingPeriod.ImportHistory(new HistoricalMonth(
-            new ReferenceMonth(2024, 3), [new HistoricalResident(Ana, "Ana", new Money(500m))], [], []));
+            new ReferenceMonth(2024, 3), [new HistoricalResident(Ana, "Ana", new Money(500m), Money.Zero)], [], []));
 
         var act = () => period.Reopen();
 

@@ -62,9 +62,11 @@ public sealed class CashFlowService(IBillingPeriodRepository billingPeriods)
 
             var @in = payments;
             var @out = bills + refunds;
-            balance += @in - @out;
+            var detailed = !(period.IsImported && period.Expenses.Count == 0);
+            var net = detailed ? @in - @out : 0m;
+            balance += net;
 
-            result.Add(new CashFlowMonthDto(period.ReferenceMonth.ToString(), period.Status.ToString(), @in, @out, @in - @out, toPay, balance));
+            result.Add(new CashFlowMonthDto(period.ReferenceMonth.ToString(), period.Status.ToString(), @in, @out, net, toPay, balance, detailed));
         }
 
         return result;

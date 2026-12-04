@@ -18,6 +18,8 @@ import StatementFilePicker from '../components/StatementFilePicker.vue'
 import { settlementApi, type PaidBillInput, type PaymentInput } from '../api/settlement'
 import { billingPeriodsApi } from '../api/billingPeriods'
 import { importRulesApi } from '../api/settings'
+import ColumnFilter from '../components/ColumnFilter.vue'
+import { useTableFilters } from '../composables/useTableFilters'
 import { useAction } from '../composables/useAction'
 import { useMonths } from '../composables/useMonths'
 import type { BankStatementLine, BillSettlement, ResidentSettlement, Settlement } from '../types/api'
@@ -229,6 +231,41 @@ async function reopen() {
 function balanceClass(balance: number) {
   return balance === 0 ? 'is-paid' : balance > 0 ? 'is-owing' : 'is-refund'
 }
+
+// ---------- column filters ----------
+
+const residentFilters = useTableFilters('residentName', '_due', '_payments', '_balance', '_suggestion')
+const residentRows = computed(() =>
+  (settlement.value?.residents ?? []).map((r) => ({
+    ...r,
+    _due: r.amountDue >= 0 ? formatCurrency(r.amountDue) : `recebe ${formatCurrency(-r.amountDue)}`,
+    _payments: r.payments.map((p) => `${formatCurrency(p.amount)} ${formatDate(p.paidOn)}`).join(' '),
+    _balance: r.balance === 0 ? 'quitado' : r.balance > 0 ? formatCurrency(r.balance) : `devolver ${formatCurrency(-r.balance)}`,
+    _suggestion: r.suggestion ? `${formatDate(r.suggestion.date)} ${r.suggestion.description}` : '',
+  })),
+)
+
+const billFilters = useTableFilters('_bill', '_amount', '_situation', '_suggestion')
+const billRows = computed(() =>
+  (settlement.value?.bills ?? []).map((b) => ({
+    ...b,
+    _bill: `${b.description} ${categoryLabels[b.category]}`,
+    _amount: formatCurrency(b.amount),
+    _situation: b.paidOn ? `Paga em ${formatDate(b.paidOn)}${b.paidFromPersonalAccount ? ' pela conta pessoal' : ''}` : 'Em aberto',
+    _suggestion: b.suggestion ? `${formatDate(b.suggestion.date)} ${b.suggestion.description}` : '',
+  })),
+)
+
+const lineFilters = useTableFilters('_date', '_text', '_amount')
+const lineRows = computed(() =>
+  (settlement.value?.unmatchedLines ?? []).map((l) => ({
+    ...l,
+    _date: formatDate(l.date),
+    _text: `${l.type} ${l.description}`,
+    _amount: `${l.direction === 'Credit' ? '+' : '−'} ${formatCurrency(l.amount)}`,
+  })),
+)
+
 </script>
 
 <template>
@@ -276,12 +313,16 @@ function balanceClass(balance: number) {
 
     <section class="panel">
       <div class="panel-header"><h2>Moradores</h2></div>
-      <DataTable :value="settlement.residents" data-key="residentId" size="small">
-        <Column field="residentName" header="Morador" />
-        <Column header="Valor do mês" class="col-money">
+      <DataTable :value="residentRows" data-key="residentId" size="small" v-model:filters="residentFilters" filter-display="row">
+        <Column field="residentName" header="Morador" filter-field="residentName" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+        <Column header="Valor do mês" class="col-money" filter-field="_due" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ data.amountDue >= 0 ? formatCurrency(data.amountDue) : `recebe ${formatCurrency(-data.amountDue)}` }}</template>
         </Column>
-        <Column header="Pagamentos">
+        <Column header="Pagamentos" filter-field="_payments" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <span v-if="data.payments.length === 0" class="muted">—</span>
             <span v-for="payment in data.payments" :key="payment.id" class="chip">
@@ -293,14 +334,16 @@ function balanceClass(balance: number) {
             </span>
           </template>
         </Column>
-        <Column header="Falta" class="col-money">
+        <Column header="Falta" class="col-money" filter-field="_balance" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <strong :class="balanceClass(data.balance)">
               {{ data.balance === 0 ? 'quitado' : data.balance > 0 ? formatCurrency(data.balance) : `devolver ${formatCurrency(-data.balance)}` }}
             </strong>
           </template>
         </Column>
-        <Column header="No extrato">
+        <Column header="No extrato" filter-field="_suggestion" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <label v-if="data.suggestion" class="suggestion">
               <Checkbox v-model="acceptedResidents[data.residentId]" binary />
@@ -326,16 +369,19 @@ function balanceClass(balance: number) {
           <p>Despesas pagas por moradores não aparecem aqui: elas já viraram reembolso no valor de cada um.</p>
         </div>
       </div>
-      <DataTable :value="settlement.bills" data-key="expenseId" size="small">
-        <Column field="description" header="Conta">
+      <DataTable :value="billRows" data-key="expenseId" size="small" v-model:filters="billFilters" filter-display="row">
+        <Column field="description" header="Conta" filter-field="_bill" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             {{ data.description }} <span class="muted">({{ categoryLabels[data.category as BillSettlement['category']] }})</span>
           </template>
         </Column>
-        <Column header="Valor" class="col-money">
+        <Column header="Valor" class="col-money" filter-field="_amount" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
         </Column>
-        <Column header="Situação">
+        <Column header="Situação" filter-field="_situation" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <span v-if="data.paidOn" class="is-paid">
               Paga em {{ formatDate(data.paidOn) }}{{ data.paidFromPersonalAccount ? ' pela conta pessoal' : '' }}
@@ -343,7 +389,8 @@ function balanceClass(balance: number) {
             <span v-else class="is-owing">Em aberto</span>
           </template>
         </Column>
-        <Column header="No extrato">
+        <Column header="No extrato" filter-field="_suggestion" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <label v-if="data.suggestion" class="suggestion">
               <Checkbox v-model="acceptedBills[data.expenseId]" binary />
@@ -373,14 +420,17 @@ function balanceClass(balance: number) {
         </div>
       </div>
       <Message v-if="settlement.unmatchedLines.length === 0" severity="success" :closable="false">Nenhuma linha solta no extrato.</Message>
-      <DataTable v-else :value="settlement.unmatchedLines" data-key="reference" size="small">
-        <Column header="Data">
+      <DataTable v-else :value="lineRows" data-key="reference" size="small" v-model:filters="lineFilters" filter-display="row">
+        <Column header="Data" filter-field="_date" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ formatDate(data.date) }}</template>
         </Column>
-        <Column header="No extrato">
+        <Column header="No extrato" filter-field="_text" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ data.type }} {{ data.description }}</template>
         </Column>
-        <Column header="Valor" class="col-money">
+        <Column header="Valor" class="col-money" filter-field="_amount" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <span :class="data.direction === 'Credit' ? 'is-paid' : ''">{{ data.direction === 'Credit' ? '+' : '−' }} {{ formatCurrency(data.amount) }}</span>
           </template>

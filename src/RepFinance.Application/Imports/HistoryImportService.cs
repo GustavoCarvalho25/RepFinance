@@ -17,6 +17,7 @@ public sealed class HistoryImportService(
     IBillingPeriodRepository billingPeriods,
     IResidentRepository residents,
     IImportRuleRepository importRules,
+    IRoomRepository rooms,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
@@ -59,10 +60,31 @@ public sealed class HistoryImportService(
             .OrderByDescending(d => d.Count)
             .ToList();
 
+        var knownRooms = await rooms.ListAsync(cancellationToken);
+        var setup = history.Setup;
+        var roomDtos = (setup?.Rooms ?? Array.Empty<ParsedRoom>())
+            .Select(r => new ImportRoomDto(
+                r.Name,
+                r.Score,
+                Math.Max(r.Capacity, setup!.Occupants.Count(o => Normalize(o.Room) == Normalize(r.Name))),
+                setup.Occupants.Where(o => Normalize(o.Room) == Normalize(r.Name)).Select(o => o.Name).ToList(),
+                knownRooms.Any(k => Normalize(k.Name) == Normalize(r.Name))))
+            .ToList();
+
+        // The open month that receives tab 3 shows how many residents it will have
+        var currentMonth = history.Months.Where(m => m.Residents.Count == 0).Select(m => m.Month.ToString()).LastOrDefault();
+        if (setup is not null && currentMonth is not null)
+            months = months.Select(m => m.ReferenceMonth == currentMonth && m.Outcome == "Open" ? m with { ResidentCount = setup.Occupants.Count } : m).ToList();
+
         return new HistoryImportPreviewDto(
             history.PaymentsRange?.First.ToString(), history.PaymentsRange?.Last.ToString(),
             history.ExpensesRange?.First.ToString(), history.ExpensesRange?.Last.ToString(),
-            months, names, descriptions, history.Warnings);
+            months, names, descriptions, history.Warnings)
+        {
+            Rooms = roomDtos,
+            SharedAreaPercent = setup?.SharedAreaPercent,
+            KittyPerResident = setup?.Kitty
+        };
     }
 
     public async Task<HistoryImportResultDto> ImportAsync(
@@ -111,9 +133,37 @@ public sealed class HistoryImportService(
             return resident;
         }
 
+        // ---- rooms and the month being closed now (tab 3) ----
+        var setup = history.Setup;
+        var roomsByName = new Dictionary<string, Room>();
+        if (setup is not null)
+        {
+            var knownRooms = (await rooms.ListAsync(cancellationToken)).ToList();
+            foreach (var parsed in setup.Rooms)
+            {
+                var occupantCount = setup.Occupants.Count(o => Normalize(o.Room) == Normalize(parsed.Name));
+                var capacity = Math.Max(parsed.Capacity, occupantCount);
+                var room = knownRooms.FirstOrDefault(r => Normalize(r.Name) == Normalize(parsed.Name));
+                if (room is null)
+                {
+                    room = new Room(parsed.Name, new RoomScore(parsed.Score), capacity);
+                    rooms.Add(room);
+                }
+                else
+                {
+                    room.ChangeScore(new RoomScore(parsed.Score));
+                    if (room.Capacity < capacity)
+                        room.ChangeCapacity(capacity);
+                }
+                roomsByName[Normalize(parsed.Name)] = room;
+            }
+        }
+
         // ---- months ----
         var skipped = new List<string>();
         int closedCount = 0, openCount = 0;
+        var openMonths = history.Months.Where(m => m.Residents.Count == 0).Select(m => m.Month).ToList();
+        var currentMonth = openMonths.Count > 0 ? openMonths.Max() : null; // tab 3 is the month being closed now
 
         foreach (var month in history.Months)
         {
@@ -124,7 +174,7 @@ public sealed class HistoryImportService(
             }
 
             var closed = month.Residents.Count > 0;
-            var amounts = new Dictionary<Guid, (string Name, decimal Amount)>();
+            var amounts = new Dictionary<Guid, (string Name, decimal Share)>();
 
             foreach (var line in month.Residents)
             {
@@ -134,34 +184,88 @@ public sealed class HistoryImportService(
                 if (amounts.TryGetValue(resident.Id, out var already))
                     warnings.Add($"{month.Month}: {resident.Name} aparece duas vezes na aba 4; os valores foram somados.");
 
-                amounts[resident.Id] = (resident.Name, already.Amount + line.Amount);
+                amounts[resident.Id] = (resident.Name, already.Share + line.Amount);
             }
-
-            var paidOn = new DateOnly(month.Month.Year, month.Month.Month, 1).AddMonths(2).AddDays(-1); // paid during the next month
 
             var expenses = month.Expenses.Select(line =>
             {
                 var payer = people.GetValueOrDefault(Normalize(line.Who));
-                var description = !closed && payer is not null ? $"{line.What} ({line.Who})" : line.What;
                 var category = categories.TryGetValue(Normalize(line.What), out var chosen) ? chosen : Categorize(line.What, rules);
-                return new HistoricalExpense(category, description, new Money(line.Amount), payer?.Id);
+                return (Line: line, Payer: payer, Category: category);
             }).ToList();
+
+            if (!closed)
+            {
+                billingPeriods.Add(ImportOpenMonth(month, expenses, month.Month == currentMonth ? setup : null));
+                openCount++;
+                continue;
+            }
+
+            // In the spreadsheet a resident's share is before discounts; what they bought for the house is
+            // discounted from what they transfer. Keeping it as a reimbursement makes the cash flow match.
+            var paidOn = new DateOnly(month.Month.Year, month.Month.Month, 1).AddMonths(2).AddDays(-1); // paid during the next month
+            var bought = expenses
+                .Where(e => e.Payer is not null && amounts.ContainsKey(e.Payer.Id))
+                .GroupBy(e => e.Payer!.Id)
+                .ToDictionary(g => g.Key, g => g.Sum(e => e.Line.Amount));
+
+            var residentsOfMonth = amounts
+                .Select(a => new HistoricalResident(a.Key, a.Value.Name, new Money(a.Value.Share), new Money(bought.GetValueOrDefault(a.Key))))
+                .ToList();
 
             var historical = new HistoricalMonth(
                 month.Month,
-                amounts.Select(a => new HistoricalResident(a.Key, a.Value.Name, new Money(a.Value.Amount))).ToList(),
-                expenses,
-                amounts.Where(a => a.Value.Amount != 0m)
-                    .Select(a => new HistoricalPayment(a.Key, new Money(a.Value.Amount), paidOn, "Importado da planilha"))
+                residentsOfMonth,
+                expenses.Select(e => new HistoricalExpense(e.Category, e.Line.What, new Money(e.Line.Amount), e.Payer?.Id)).ToList(),
+                residentsOfMonth.Where(r => r.AmountDue.Amount != 0m)
+                    .Select(r => new HistoricalPayment(r.ResidentId, r.AmountDue, paidOn, "Importado da planilha"))
                     .ToList());
 
             billingPeriods.Add(BillingPeriod.ImportHistory(historical));
-            if (closed) closedCount++; else openCount++;
+            closedCount++;
         }
 
-        // New residents who are not in the latest imported month have moved out already
-        var latest = history.Months.LastOrDefault(m => m.Residents.Count > 0);
-        var current = latest?.Residents.Select(r => people.GetValueOrDefault(Normalize(r.Name))?.Id).ToHashSet() ?? new HashSet<Guid?>();
+        BillingPeriod ImportOpenMonth(ParsedMonth month, List<(ParsedLine Line, Resident? Payer, ExpenseCategory Category)> expenses, ParsedSetup? current)
+        {
+            var period = BillingPeriod.ImportHistory(new HistoricalMonth(month.Month, [], [], []));
+
+            if (current is not null)
+            {
+                if (current.SharedAreaPercent is { } percent)
+                    period.ChangeSettings(new BillingSettings(Percentage.FromPercent(percent), new Money(current.Kitty ?? BillingSettings.Default.KittyPerResident.Amount)));
+
+                foreach (var occupant in current.Occupants)
+                {
+                    if (people.GetValueOrDefault(Normalize(occupant.Name)) is not { } resident)
+                        continue;
+                    if (!roomsByName.TryGetValue(Normalize(occupant.Room), out var room))
+                    {
+                        warnings.Add($"Aba 3: o quarto \"{occupant.Room}\" de {occupant.Name} não está na tabela de notas.");
+                        continue;
+                    }
+                    if (period.Occupancies.Any(o => o.ResidentId == resident.Id))
+                        continue;
+
+                    resident.Reactivate();
+                    period.AssignResident(resident, room);
+                }
+            }
+
+            foreach (var (line, payer, category) in expenses)
+            {
+                var livesHere = payer is not null && period.Occupancies.Any(o => o.ResidentId == payer.Id);
+                var description = payer is not null && !livesHere ? $"{line.What} ({line.Who})" : line.What;
+                period.AddExpense(category, description, new Money(line.Amount), livesHere ? payer!.Id : null);
+            }
+
+            return period;
+        }
+
+        // Who is not in the current month (tab 3), or else in the latest imported month, has moved out
+        var currentNames = setup?.Occupants.Select(o => o.Name)
+            ?? history.Months.LastOrDefault(m => m.Residents.Count > 0)?.Residents.Select(r => r.Name)
+            ?? Enumerable.Empty<string>();
+        var current = currentNames.Select(n => people.GetValueOrDefault(Normalize(n))?.Id).ToHashSet();
         foreach (var resident in created.Where(r => !current.Contains(r.Id)))
             resident.Deactivate();
 
@@ -215,6 +319,14 @@ public sealed class HistoryImportService(
         {
             foreach (var resident in month.Residents) Add(resident.Name, month.Month);
             foreach (var expense in month.Expenses) Add(expense.Who, month.Month);
+        }
+
+        // Residents of the month being closed now (tab 3) belong to the latest month
+        var latest = history.Months.Count > 0 ? history.Months[^1].Month : null;
+        if (latest is not null)
+        {
+            foreach (var occupant in history.Setup?.Occupants ?? Array.Empty<ParsedOccupant>())
+                Add(occupant.Name, latest);
         }
 
         return names.Values.Select(n => (n.Name, n.Months.OrderBy(m => m).ToList())).ToList();

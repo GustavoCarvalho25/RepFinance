@@ -7,11 +7,13 @@ namespace RepFinance.Application.Imports;
 /// <summary>
 /// Understands the two tabs of the house spreadsheet that hold history:
 ///
-///   • "4. Controle de Pagamentos Moradores": one row per person, one column per month, the amount they paid.
-///     A column is the month the rent was PAID; the system names a month after its EXPENSES, so a column
-///     becomes the month before it (column "Setembro/2026" → 2026-08).
+///   • "4. Controle de Pagamentos Moradores": one row per person, one column per month, each one's share of the
+///     month's expenses (before kitty and discounts). Column "Agosto" holds the same amounts as the rent lines of
+///     the block "GASTOS agosto" in tab 1, so a column is the month itself.
 ///   • "1. Fluxo de Caixa": blocks that start with "GASTOS &lt;mês&gt;" listing what was spent that month
 ///     (negative values; "Rep" = paid from the house account, a name = paid by that person).
+///   • "3. Cálculo do Aluguel": the month being closed now: rooms with their scores and capacity, who lives in each
+///     room, the shared-area percentage and the kitty.
 ///
 /// Neither tab has years, so they are worked out from the most recent column/block, which can not be in the
 /// future. Pure: no database, no files, so it is tested with small fictional grids.
@@ -35,6 +37,7 @@ public static class SpreadsheetHistoryParser
 
         var payments = sheets.FirstOrDefault(s => s.Name.TrimStart().StartsWith('4'));
         var cashFlow = sheets.FirstOrDefault(s => s.Name.TrimStart().StartsWith('1'));
+        var calculation = sheets.FirstOrDefault(s => s.Name.TrimStart().StartsWith('3'));
 
         (ReferenceMonth First, ReferenceMonth Last)? paymentRange = null;
         if (payments is null)
@@ -48,7 +51,77 @@ public static class SpreadsheetHistoryParser
         else
             expenseRange = ParseCashFlow(cashFlow, currentMonth, months, MonthOf, warnings);
 
-        return new ParsedHistory(months.Values.ToList(), paymentRange, expenseRange, warnings);
+        var setup = calculation is null ? null : ParseCalculation(calculation, warnings);
+        if (calculation is null)
+            warnings.Add("Aba \"3. Cálculo do Aluguel\" não encontrada: quartos e moradores atuais não serão importados.");
+
+        return new ParsedHistory(months.Values.ToList(), paymentRange, expenseRange, warnings) { Setup = setup };
+    }
+
+    // ---------- tab 3 ----------
+
+    private static ParsedSetup? ParseCalculation(SpreadsheetSheet sheet, List<string> warnings)
+    {
+        var rooms = new List<ParsedRoom>();
+        var occupants = new List<ParsedOccupant>();
+        decimal? sharedArea = null, kitty = null;
+
+        for (var r = 0; r < sheet.Rows.Count; r++)
+        {
+            for (var c = 0; c < sheet.Rows[r].Count; c++)
+            {
+                var text = Normalize(sheet.Cell(r, c).Text);
+                var next = Normalize(sheet.Cell(r, c + 1).Text);
+
+                // "Quarto | Nota Média | Moradores | N°"
+                if (text == "QUARTO" && next == "NOTA MEDIA" && rooms.Count == 0)
+                {
+                    for (var row = r + 1; row < sheet.Rows.Count && !string.IsNullOrWhiteSpace(sheet.Cell(row, c).Text); row++)
+                    {
+                        if (Amount(sheet.Cell(row, c + 1)) is not { } score)
+                            break;
+                        var capacity = (int)(Amount(sheet.Cell(row, c + 3)) ?? 1m);
+                        rooms.Add(new ParsedRoom(sheet.Cell(row, c).Text.Trim(), Math.Clamp(score, 0m, 10m), Math.Max(capacity, 1)));
+                    }
+                }
+
+                // "Quarto | Morador | Aluguel | Caixinha ..." (the room is written once, on its first resident)
+                if (text == "QUARTO" && next == "MORADOR" && occupants.Count == 0)
+                {
+                    var kittyColumn = Enumerable.Range(c, 8).FirstOrDefault(k => Normalize(sheet.Cell(r, k).Text) == "CAIXINHA", -1);
+                    var room = string.Empty;
+                    for (var row = r + 1; row < sheet.Rows.Count && !string.IsNullOrWhiteSpace(sheet.Cell(row, c + 1).Text); row++)
+                    {
+                        if (!string.IsNullOrWhiteSpace(sheet.Cell(row, c).Text))
+                            room = sheet.Cell(row, c).Text.Trim();
+                        occupants.Add(new ParsedOccupant(sheet.Cell(row, c + 1).Text.Trim(), room));
+                        if (kittyColumn >= 0 && kitty is null)
+                            kitty = Amount(sheet.Cell(row, kittyColumn));
+                    }
+                }
+
+                if (text.StartsWith("VALOR DAS AREAS COMPARTILHADAS", StringComparison.Ordinal) && sharedArea is null)
+                    sharedArea = Percent(sheet.Cell(r, c + 1));
+            }
+        }
+
+        if (rooms.Count == 0 || occupants.Count == 0)
+        {
+            warnings.Add("Aba 3: não encontrei a tabela de notas dos quartos ou a de quem mora em cada quarto.");
+            return null;
+        }
+
+        return new ParsedSetup(rooms, occupants, sharedArea, kitty);
+    }
+
+    /// <summary>"50,00%" or 0.5 → 50.</summary>
+    private static decimal? Percent(SpreadsheetCell cell)
+    {
+        if (cell.Number is { } number)
+            return number <= 1m ? number * 100m : number;
+
+        var value = Amount(new SpreadsheetCell(cell.Text.Replace("%", string.Empty, StringComparison.Ordinal), null));
+        return value;
     }
 
     // ---------- tab 4 ----------
@@ -81,24 +154,23 @@ public static class SpreadsheetHistoryParser
         }
 
         // Columns are consecutive months: date the last one with data, then walk back one month per column.
-        var lastPaidMonth = LatestNotAfter(columns[lastWithData].Month, currentMonth);
-        var firstPaidMonth = lastPaidMonth.AddMonths(-lastWithData);
+        var lastMonth = LatestNotAfter(columns[lastWithData].Month, currentMonth);
+        var firstMonth = lastMonth.AddMonths(-lastWithData);
 
         for (var i = 0; i <= lastWithData; i++)
         {
-            var paidMonth = firstPaidMonth.AddMonths(i);
-            if (paidMonth.Month != columns[i].Month)
-                warnings.Add($"Aba 4: a coluna {i + 2} deveria ser {MonthNames[paidMonth.Month - 1].ToLowerInvariant()}; conferi pela ordem das colunas.");
+            var month = firstMonth.AddMonths(i);
+            if (month.Month != columns[i].Month)
+                warnings.Add($"Aba 4: a coluna {i + 2} deveria ser {MonthNames[month.Month - 1].ToLowerInvariant()}; conferi pela ordem das colunas.");
 
-            var systemMonth = paidMonth.AddMonths(-1); // paid in September = expenses of August
             foreach (var row in rows)
             {
                 if (Amount(sheet.Cell(row, columns[i].Column)) is { } amount)
-                    monthOf(systemMonth).Residents.Add(new ParsedAmount(sheet.Cell(row, 0).Text.Trim(), amount));
+                    monthOf(month).Residents.Add(new ParsedAmount(sheet.Cell(row, 0).Text.Trim(), amount));
             }
         }
 
-        return (firstPaidMonth.AddMonths(-1), lastPaidMonth.AddMonths(-1));
+        return (firstMonth, lastMonth);
     }
 
     // ---------- tab 1 ----------
@@ -288,7 +360,22 @@ public sealed record ParsedHistory(
     IReadOnlyList<ParsedMonth> Months,
     (ReferenceMonth First, ReferenceMonth Last)? PaymentsRange,
     (ReferenceMonth First, ReferenceMonth Last)? ExpensesRange,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    /// <summary>Rooms and residents of the month being closed now (tab 3). Null when the tab is missing.</summary>
+    public ParsedSetup? Setup { get; init; }
+}
+
+/// <param name="SharedAreaPercent">E.g. 50 (percent). Null when not found.</param>
+public sealed record ParsedSetup(
+    IReadOnlyList<ParsedRoom> Rooms,
+    IReadOnlyList<ParsedOccupant> Occupants,
+    decimal? SharedAreaPercent,
+    decimal? Kitty);
+
+public sealed record ParsedRoom(string Name, decimal Score, int Capacity);
+
+public sealed record ParsedOccupant(string Name, string Room);
 
 /// <summary>One month in system terms (named after its expenses).</summary>
 public sealed record ParsedMonth(ReferenceMonth Month, List<ParsedAmount> Residents, List<ParsedLine> Expenses);

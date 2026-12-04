@@ -18,6 +18,8 @@ import ImportStatementDialog from '../components/ImportStatementDialog.vue'
 import WhatsAppDialog from '../components/WhatsAppDialog.vue'
 import { billingPeriodsApi, type ExpenseInput } from '../api/billingPeriods'
 import { residentsApi, roomsApi } from '../api/settings'
+import ColumnFilter from '../components/ColumnFilter.vue'
+import { useTableFilters } from '../composables/useTableFilters'
 import { useAction } from '../composables/useAction'
 import { useMonths } from '../composables/useMonths'
 import type { AdjustmentType, BillingPeriod, Expense, ExpenseCategory, PendingExpense, Resident, Room } from '../types/api'
@@ -240,6 +242,37 @@ function reopen() {
     },
   })
 }
+
+// ---------- column filters (by the text each cell shows) ----------
+
+const expenseFilters = useTableFilters('description', '_category', '_payer', '_source', '_amount')
+const expenseRows = computed(() =>
+  (period.value?.expenses ?? []).map((e) => ({
+    ...e,
+    _category: categoryLabels[e.category],
+    _payer: e.paidByResidentName ?? 'Conta da rep',
+    _source: sourceLabels[e.source],
+    _amount: formatCurrency(e.amount),
+  })),
+)
+
+const statementFilters = useTableFilters('residentName', 'roomName', '_subtotal', '_amount')
+const statementRows = computed(() =>
+  (period.value?.statements ?? []).map((st) => ({
+    ...st,
+    _subtotal: formatCurrency(st.rentSubtotal),
+    _amount: st.amountDue >= 0 ? formatCurrency(st.amountDue) : `recebe ${formatCurrency(-st.amountDue)}`,
+  })),
+)
+
+const occupancyFilters = useTableFilters('residentName', 'roomName', '_score')
+const occupancyRows = computed(() => (period.value?.occupancies ?? []).map((o) => ({ ...o, _score: String(o.roomScore) })))
+
+const adjustmentFilters = useTableFilters('residentName', '_type', 'reason', '_amount')
+const adjustmentRows = computed(() =>
+  (period.value?.adjustments ?? []).map((a) => ({ ...a, _type: adjustmentLabels[a.type], _amount: formatCurrency(a.amount) })),
+)
+
 </script>
 
 <template>
@@ -290,36 +323,41 @@ function reopen() {
       </div>
 
       <DataTable
-        :value="period.expenses"
+        :value="expenseRows"
         data-key="id"
         size="small"
         :edit-mode="isOpen ? 'cell' : undefined"
         @cell-edit-complete="onCellEditComplete"
-      >
+       v-model:filters="expenseFilters" filter-display="row">
         <template #empty>Nenhuma despesa lançada.</template>
-        <Column field="description" header="Descrição">
+        <Column field="description" header="Descrição" filter-field="description" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #editor="{ data, field }">
             <InputText v-model="data[field]" autofocus fluid />
           </template>
         </Column>
-        <Column field="category" header="Categoria">
+        <Column field="category" header="Categoria" filter-field="_category" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ categoryLabels[data.category as ExpenseCategory] }}</template>
           <template #editor="{ data, field }">
             <Select v-model="data[field]" :options="categoryOptions" option-label="label" option-value="value" fluid />
           </template>
         </Column>
-        <Column field="paidByResidentId" header="Quem pagou">
+        <Column field="paidByResidentId" header="Quem pagou" filter-field="_payer" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ data.paidByResidentName ?? 'Conta da rep' }}</template>
           <template #editor="{ data, field }">
             <Select v-model="data[field]" :options="residentOptions" option-label="label" option-value="value" fluid />
           </template>
         </Column>
-        <Column header="Origem">
+        <Column header="Origem" filter-field="_source" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <Tag :value="sourceLabels[data.source as Expense['source']]" severity="secondary" />
           </template>
         </Column>
-        <Column field="amount" header="Valor" class="col-money">
+        <Column field="amount" header="Valor" class="col-money" filter-field="_amount" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
           <template #editor="{ data, field }">
             <InputNumber v-model="data[field]" mode="currency" currency="BRL" locale="pt-BR" autofocus fluid />
@@ -354,11 +392,16 @@ function reopen() {
           <p v-if="period.statementsArePreview">Prévia: muda conforme você edita as despesas.</p>
         </div>
       </div>
-      <DataTable :value="period.statements" data-key="residentId" size="small">
+      <DataTable :value="statementRows" data-key="residentId" size="small" v-model:filters="statementFilters" filter-display="row">
         <template #empty>Coloque moradores nos quartos para ver os valores.</template>
-        <Column field="residentName" header="Morador" />
-        <Column field="roomName" header="Quarto" />
-        <Column header="Aluguel + contas" class="col-money">
+        <Column field="residentName" header="Morador" filter-field="residentName" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+        <Column field="roomName" header="Quarto" filter-field="roomName" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+        <Column header="Aluguel + contas" class="col-money" filter-field="_subtotal" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ formatCurrency(data.rentSubtotal) }}</template>
         </Column>
         <Column header="Caixinha" class="col-money">
@@ -370,7 +413,8 @@ function reopen() {
         <Column header="Reembolsos e descontos" class="col-money">
           <template #body="{ data }">{{ data.reimbursements + data.discounts ? `− ${formatCurrency(data.reimbursements + data.discounts)}` : '—' }}</template>
         </Column>
-        <Column header="Valor" class="col-money">
+        <Column header="Valor" class="col-money" filter-field="_amount" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <strong v-if="data.amountDue >= 0">{{ formatCurrency(data.amountDue) }}</strong>
             <strong v-else class="is-refund">recebe {{ formatCurrency(-data.amountDue) }}</strong>
@@ -386,11 +430,16 @@ function reopen() {
     <div class="grid-2">
       <section class="panel">
         <div class="panel-header"><h2>Moradores do mês</h2></div>
-        <DataTable :value="period.occupancies" data-key="residentId" size="small">
+        <DataTable :value="occupancyRows" data-key="residentId" size="small" v-model:filters="occupancyFilters" filter-display="row">
           <template #empty>Ninguém neste mês ainda.</template>
-          <Column field="residentName" header="Morador" />
-          <Column field="roomName" header="Quarto" />
-          <Column header="Nota" class="col-money">
+          <Column field="residentName" header="Morador" filter-field="residentName" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+          <Column field="roomName" header="Quarto" filter-field="roomName" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+          <Column header="Nota" class="col-money" filter-field="_score" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">{{ data.roomScore }}</template>
           </Column>
           <Column v-if="isOpen" header-style="width: 3rem">
@@ -408,14 +457,20 @@ function reopen() {
 
       <section class="panel">
         <div class="panel-header"><h2>Multas e descontos</h2></div>
-        <DataTable :value="period.adjustments" data-key="id" size="small">
+        <DataTable :value="adjustmentRows" data-key="id" size="small" v-model:filters="adjustmentFilters" filter-display="row">
           <template #empty>Nenhum ajuste neste mês.</template>
-          <Column field="residentName" header="Morador" />
-          <Column header="Tipo">
+          <Column field="residentName" header="Morador" filter-field="residentName" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+          <Column header="Tipo" filter-field="_type" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">{{ adjustmentLabels[data.type as AdjustmentType] }}</template>
           </Column>
-          <Column field="reason" header="Motivo" />
-          <Column header="Valor" class="col-money">
+          <Column field="reason" header="Motivo" filter-field="reason" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+          <Column header="Valor" class="col-money" filter-field="_amount" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
           </Column>
           <Column v-if="isOpen" header-style="width: 3rem">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
@@ -10,6 +10,8 @@ import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Tag from 'primevue/tag'
 import { importRulesApi, type ImportRuleInput } from '../../api/settings'
+import ColumnFilter from '../ColumnFilter.vue'
+import { useTableFilters } from '../../composables/useTableFilters'
 import { useAction } from '../../composables/useAction'
 import type { ExpenseCategory, ImportRule } from '../../types/api'
 import { categoryLabels, categoryOptions } from '../../utils/format'
@@ -59,6 +61,12 @@ function remove(rule: ImportRule) {
     },
   })
 }
+
+const filters = useTableFilters('pattern', '_target')
+const rows = computed(() =>
+  rules.value.map((r) => ({ ...r, _target: r.ignore ? 'Ignorada' : `${categoryLabels[r.category]} ${r.description ?? ''}` })),
+)
+
 </script>
 
 <template>
@@ -70,10 +78,13 @@ function remove(rule: ImportRule) {
     <Button label="Nova regra" icon="pi pi-plus" @click="edit(null)" />
   </div>
 
-  <DataTable :value="rules" data-key="id" size="small">
+  <DataTable :value="rows" data-key="id" size="small" v-model:filters="filters" filter-display="row">
     <template #empty>Nenhuma regra. Elas também podem ser criadas na conferência.</template>
-    <Column field="pattern" header="Texto no extrato" sortable />
-    <Column header="Vira">
+    <Column field="pattern" header="Texto no extrato" sortable filter-field="pattern" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+    <Column header="Vira" filter-field="_target" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
       <template #body="{ data }">
         <Tag v-if="data.ignore" value="Ignorada" severity="secondary" />
         <span v-else>{{ categoryLabels[data.category as ExpenseCategory] }}<span v-if="data.description" class="muted"> como "{{ data.description }}"</span></span>
