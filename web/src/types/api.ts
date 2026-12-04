@@ -217,3 +217,72 @@ export interface Dashboard {
   months: MonthSummary[]
   residents: ResidentHistory[]
 }
+
+export interface ResidentStayMonth {
+  referenceMonth: string
+  amountDue: number
+  paid: number | null
+}
+
+export interface ResidentStay {
+  residentId: string
+  name: string
+  isActive: boolean
+  firstMonth: string
+  lastMonth: string
+  monthCount: number
+  totalDue: number
+  totalPaid: number
+  months: ResidentStayMonth[]
+}
+
+export interface CashFlowMonth {
+  referenceMonth: string
+  status: BillingPeriodStatus
+  in: number
+  out: number
+  net: number
+  toPay: number
+  balance: number
+}
+
+export interface CashFlow {
+  months: CashFlowMonth[]
+  balance: number
+}
+
+export type CashFlowKind = 'Payment' | 'Refund' | 'Bill' | 'PersonalAccount' | 'ResidentPurchase' | 'ToPay'
+
+export interface CashFlowLine {
+  date: string | null
+  who: string
+  what: string
+  amount: number
+  kind: CashFlowKind
+}
+
+export interface CashFlowMonthDetail {
+  summary: CashFlowMonth
+  lines: CashFlowLine[]
+}
+
+export type ImportAction = 'Resident' | 'New' | 'House'
+
+export interface ImportPreview {
+  paymentsFrom: string | null
+  paymentsTo: string | null
+  expensesFrom: string | null
+  expensesTo: string | null
+  months: { referenceMonth: string; residentCount: number; totalPaid: number; expenseCount: number; totalExpenses: number; outcome: 'Closed' | 'Open' | 'Exists' }[]
+  names: { name: string; monthCount: number; firstMonth: string | null; lastMonth: string | null; suggestedAction: ImportAction; suggestedResidentId: string | null }[]
+  descriptions: { description: string; count: number; total: number; suggestedCategory: ExpenseCategory }[]
+  warnings: string[]
+}
+
+export interface ImportResult {
+  closedMonths: number
+  openMonths: number
+  skippedMonths: string[]
+  createdResidents: string[]
+  warnings: string[]
+}

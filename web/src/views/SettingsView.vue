@@ -8,6 +8,7 @@ import ResidentsTab from '../components/settings/ResidentsTab.vue'
 import RoomsTab from '../components/settings/RoomsTab.vue'
 import RecurringExpensesTab from '../components/settings/RecurringExpensesTab.vue'
 import ImportRulesTab from '../components/settings/ImportRulesTab.vue'
+import ImportSpreadsheetTab from '../components/settings/ImportSpreadsheetTab.vue'
 </script>
 
 <template>
@@ -24,12 +25,14 @@ import ImportRulesTab from '../components/settings/ImportRulesTab.vue'
       <Tab value="rooms">Quartos e notas</Tab>
       <Tab value="recurring">Contas fixas</Tab>
       <Tab value="rules">Regras do extrato</Tab>
+      <Tab value="import">Importar planilha</Tab>
     </TabList>
     <TabPanels>
       <TabPanel value="residents"><ResidentsTab /></TabPanel>
       <TabPanel value="rooms"><RoomsTab /></TabPanel>
       <TabPanel value="recurring"><RecurringExpensesTab /></TabPanel>
       <TabPanel value="rules"><ImportRulesTab /></TabPanel>
+      <TabPanel value="import"><ImportSpreadsheetTab /></TabPanel>
     </TabPanels>
   </Tabs>
 </template>
