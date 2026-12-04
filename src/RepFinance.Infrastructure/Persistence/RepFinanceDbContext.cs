@@ -48,6 +48,15 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
             user.Property(u => u.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         });
 
+        // The house column first: the configurations below use it in their unique indexes
+        foreach (var type in HouseOwnedTypes)
+        {
+            var entity = modelBuilder.Entity(type);
+            entity.Property<Guid>(HouseIdColumn).IsRequired();
+            entity.HasIndex(HouseIdColumn);
+            entity.HasOne(typeof(House)).WithMany().HasForeignKey(HouseIdColumn).OnDelete(DeleteBehavior.Restrict);
+        }
+
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(RepFinanceDbContext).Assembly);
 
         modelBuilder.Entity<Resident>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
@@ -56,13 +65,6 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
         modelBuilder.Entity<RecurringExpense>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
         modelBuilder.Entity<ImportRule>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
 
-        foreach (var type in HouseOwnedTypes)
-        {
-            var entity = modelBuilder.Entity(type);
-            entity.Property<Guid>(HouseIdColumn).IsRequired();
-            entity.HasIndex(HouseIdColumn);
-            entity.HasOne(typeof(House)).WithMany().HasForeignKey(HouseIdColumn).OnDelete(DeleteBehavior.Restrict);
-        }
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
