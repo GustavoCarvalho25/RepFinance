@@ -21,6 +21,12 @@ export const router = createRouter({
     },
     { path: '/historico', name: 'history', component: () => import('../views/HistoryView.vue'), meta: { title: 'Histórico' } },
     {
+      path: '/fluxo-de-caixa',
+      name: 'cash-flow',
+      component: () => import('../views/CashFlowView.vue'),
+      meta: { title: 'Fluxo de caixa' },
+    },
+    {
       path: '/configuracoes',
       name: 'settings',
       component: () => import('../views/SettingsView.vue'),

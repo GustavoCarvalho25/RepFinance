@@ -2,7 +2,9 @@
 import { ref } from 'vue'
 import Button from 'primevue/button'
 
-defineProps<{ label: string; loading?: boolean; severity?: 'secondary' }>()
+withDefaults(defineProps<{ label: string; loading?: boolean; severity?: 'secondary'; accept?: string }>(), {
+  accept: '.pdf,.ofx',
+})
 const emit = defineEmits<{ selected: [file: File] }>()
 
 const input = ref<HTMLInputElement | null>(null)
@@ -16,6 +18,6 @@ function onChange(event: Event) {
 </script>
 
 <template>
-  <input ref="input" type="file" accept=".pdf,.ofx" hidden @change="onChange" />
+  <input ref="input" type="file" :accept="accept" hidden @change="onChange" />
   <Button :label="label" icon="pi pi-upload" :loading="loading" :severity="severity" @click="input?.click()" />
 </template>

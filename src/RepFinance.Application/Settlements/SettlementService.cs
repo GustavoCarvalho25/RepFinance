@@ -124,7 +124,7 @@ public sealed class SettlementService(
         }
 
         // 2. Bills of the month paid from the house account (same amount; the import rule's category confirms it)
-        foreach (var expense in period.Expenses.Where(e => !e.IsPaid && !e.WasPaidByResident).OrderBy(e => e.Description))
+        foreach (var expense in period.HouseBills.Where(e => !e.IsPaid).OrderBy(e => e.Description))
         {
             var match = Pick(
                 lines, used, "Debit", expense.Amount.Amount,
@@ -189,7 +189,7 @@ public sealed class SettlementService(
             })
             .ToList();
 
-        var bills = period.Expenses
+        var bills = period.HouseBills
             .OrderBy(e => e.IsPaid).ThenBy(e => e.Category).ThenBy(e => e.Description)
             .Select(e => new BillSettlementDto(
                 e.Id,

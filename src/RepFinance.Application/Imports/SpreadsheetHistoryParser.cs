@@ -1,0 +1,300 @@
+using System.Globalization;
+using RepFinance.Domain.Entities;
+using RepFinance.Domain.ValueObjects;
+
+namespace RepFinance.Application.Imports;
+
+/// <summary>
+/// Understands the two tabs of the house spreadsheet that hold history:
+///
+///   • "4. Controle de Pagamentos Moradores": one row per person, one column per month, the amount they paid.
+///     A column is the month the rent was PAID; the system names a month after its EXPENSES, so a column
+///     becomes the month before it (column "Setembro/2026" → 2026-08).
+///   • "1. Fluxo de Caixa": blocks that start with "GASTOS &lt;mês&gt;" listing what was spent that month
+///     (negative values; "Rep" = paid from the house account, a name = paid by that person).
+///
+/// Neither tab has years, so they are worked out from the most recent column/block, which can not be in the
+/// future. Pure: no database, no files, so it is tested with small fictional grids.
+/// </summary>
+public static class SpreadsheetHistoryParser
+{
+    public const string HouseName = "REP";
+
+    private static readonly string[] MonthNames =
+        ["JANEIRO", "FEVEREIRO", "MARCO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
+
+    private static readonly CultureInfo Brazil = CultureInfo.GetCultureInfo("pt-BR");
+
+    public static ParsedHistory Parse(IReadOnlyList<SpreadsheetSheet> sheets, ReferenceMonth currentMonth)
+    {
+        var warnings = new List<string>();
+        var months = new SortedDictionary<ReferenceMonth, ParsedMonth>();
+
+        ParsedMonth MonthOf(ReferenceMonth month) =>
+            months.TryGetValue(month, out var found) ? found : months[month] = new ParsedMonth(month, new List<ParsedAmount>(), new List<ParsedLine>());
+
+        var payments = sheets.FirstOrDefault(s => s.Name.TrimStart().StartsWith('4'));
+        var cashFlow = sheets.FirstOrDefault(s => s.Name.TrimStart().StartsWith('1'));
+
+        (ReferenceMonth First, ReferenceMonth Last)? paymentRange = null;
+        if (payments is null)
+            warnings.Add("Aba \"4. Controle de Pagamentos Moradores\" não encontrada: quem pagou quanto não será importado.");
+        else
+            paymentRange = ParsePayments(payments, currentMonth, MonthOf, warnings);
+
+        (ReferenceMonth First, ReferenceMonth Last)? expenseRange = null;
+        if (cashFlow is null)
+            warnings.Add("Aba \"1. Fluxo de Caixa\" não encontrada: as despesas não serão importadas.");
+        else
+            expenseRange = ParseCashFlow(cashFlow, currentMonth, months, MonthOf, warnings);
+
+        return new ParsedHistory(months.Values.ToList(), paymentRange, expenseRange, warnings);
+    }
+
+    // ---------- tab 4 ----------
+
+    private static (ReferenceMonth, ReferenceMonth)? ParsePayments(
+        SpreadsheetSheet sheet, ReferenceMonth currentMonth, Func<ReferenceMonth, ParsedMonth> monthOf, List<string> warnings)
+    {
+        var headerRow = Enumerable.Range(0, sheet.Rows.Count)
+            .FirstOrDefault(r => Normalize(sheet.Cell(r, 0).Text) == "MORADORES" && MonthIndex(sheet.Cell(r, 1).Text) is not null, -1);
+
+        if (headerRow < 0)
+        {
+            warnings.Add("Aba 4: não encontrei a linha \"Moradores | Julho | Agosto ...\".");
+            return null;
+        }
+
+        var columns = new List<(int Column, int Month)>();
+        for (var c = 1; MonthIndex(sheet.Cell(headerRow, c).Text) is { } month; c++)
+            columns.Add((c, month));
+
+        var rows = Enumerable.Range(headerRow + 1, Math.Max(0, sheet.Rows.Count - headerRow - 1))
+            .Where(r => !string.IsNullOrWhiteSpace(sheet.Cell(r, 0).Text))
+            .ToList();
+
+        var lastWithData = columns.FindLastIndex(col => rows.Any(r => Amount(sheet.Cell(r, col.Column)) is not null));
+        if (lastWithData < 0)
+        {
+            warnings.Add("Aba 4: nenhum valor encontrado.");
+            return null;
+        }
+
+        // Columns are consecutive months: date the last one with data, then walk back one month per column.
+        var lastPaidMonth = LatestNotAfter(columns[lastWithData].Month, currentMonth);
+        var firstPaidMonth = lastPaidMonth.AddMonths(-lastWithData);
+
+        for (var i = 0; i <= lastWithData; i++)
+        {
+            var paidMonth = firstPaidMonth.AddMonths(i);
+            if (paidMonth.Month != columns[i].Month)
+                warnings.Add($"Aba 4: a coluna {i + 2} deveria ser {MonthNames[paidMonth.Month - 1].ToLowerInvariant()}; conferi pela ordem das colunas.");
+
+            var systemMonth = paidMonth.AddMonths(-1); // paid in September = expenses of August
+            foreach (var row in rows)
+            {
+                if (Amount(sheet.Cell(row, columns[i].Column)) is { } amount)
+                    monthOf(systemMonth).Residents.Add(new ParsedAmount(sheet.Cell(row, 0).Text.Trim(), amount));
+            }
+        }
+
+        return (firstPaidMonth.AddMonths(-1), lastPaidMonth.AddMonths(-1));
+    }
+
+    // ---------- tab 1 ----------
+
+    private static (ReferenceMonth, ReferenceMonth)? ParseCashFlow(
+        SpreadsheetSheet sheet,
+        ReferenceMonth currentMonth,
+        IReadOnlyDictionary<ReferenceMonth, ParsedMonth> paidByMonth,
+        Func<ReferenceMonth, ParsedMonth> monthOf,
+        List<string> warnings)
+    {
+        // Header "Data | Quem | O que | Valor" tells where each column is
+        int header = -1, dateCol = -1, whoCol = -1, whatCol = -1, valueCol = -1;
+        for (var r = 0; r < sheet.Rows.Count && header < 0; r++)
+        {
+            for (var c = 0; c < sheet.Rows[r].Count; c++)
+            {
+                var text = Normalize(sheet.Cell(r, c).Text);
+                if (text == "QUEM" && Normalize(sheet.Cell(r, c + 1).Text) == "O QUE" && Normalize(sheet.Cell(r, c + 2).Text) == "VALOR")
+                {
+                    (header, dateCol, whoCol, whatCol, valueCol) = (r, c - 1, c, c + 1, c + 2);
+                    break;
+                }
+            }
+        }
+
+        if (header < 0)
+        {
+            warnings.Add("Aba 1: não encontrei o cabeçalho \"Data | Quem | O que | Valor\".");
+            return null;
+        }
+
+        var blocks = new List<(int Month, string Label, List<ParsedLine> Lines)>();
+        for (var r = header + 1; r < sheet.Rows.Count; r++)
+        {
+            var marker = Normalize(sheet.Cell(r, dateCol).Text);
+            if (marker.StartsWith("GASTOS ", StringComparison.Ordinal) && MonthIndex(marker[7..]) is { } month)
+            {
+                blocks.Add((month, sheet.Cell(r, dateCol).Text.Trim(), new List<ParsedLine>()));
+                continue;
+            }
+
+            if (blocks.Count == 0)
+                continue; // lines before the first "GASTOS" block (opening balance, examples)
+
+            var who = sheet.Cell(r, whoCol).Text.Trim();
+            var what = sheet.Cell(r, whatCol).Text.Trim();
+            if (who.Length == 0 || Amount(sheet.Cell(r, valueCol)) is not { } value || value == 0m)
+                continue;
+
+            blocks[^1].Lines.Add(new ParsedLine(who, what.Length == 0 ? "Sem descrição" : what, value));
+        }
+
+        if (blocks.Count == 0)
+        {
+            warnings.Add("Aba 1: nenhum bloco \"GASTOS <mês>\" encontrado.");
+            return null;
+        }
+
+        var dated = DateBlocks(blocks.Select(b => (b.Month, b.Lines)).ToList(), currentMonth, paidByMonth);
+
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (dated[i].Month != blocks[i].Month)
+                warnings.Add($"Aba 1: o bloco \"{blocks[i].Label}\" (o {i + 1}º) entrou como {dated[i]}, porque os aluguéis pagos nele batem com esse mês na aba 4.");
+
+            foreach (var line in blocks[i].Lines.Where(l => l.Amount < 0m))
+                monthOf(dated[i]).Expenses.Add(line with { Amount = -line.Amount });
+            // Positive lines are the residents' rent; what each one paid comes from tab 4.
+        }
+
+        return (dated.Min()!, dated.Max()!);
+    }
+
+    /// <summary>
+    /// Gives each block its month. The labels have typos (two blocks called "abril" in a row), so the main clue is
+    /// the money: the rent lines of a block are what each resident paid for that month, which tab 4 also has.
+    /// A block matches the month that shares the most of those amounts (at least 3). Blocks without enough
+    /// matches (e.g. the latest one, not paid yet) follow the block before them, or their label when they are first.
+    /// </summary>
+    private static ReferenceMonth[] DateBlocks(
+        List<(int Month, List<ParsedLine> Lines)> blocks,
+        ReferenceMonth currentMonth,
+        IReadOnlyDictionary<ReferenceMonth, ParsedMonth> paidByMonth)
+    {
+        var dated = new ReferenceMonth?[blocks.Count];
+        var taken = new HashSet<ReferenceMonth>();
+
+        var candidates = blocks
+            .Select((block, index) => (Index: index, Match: BestMatch(block.Lines, paidByMonth)))
+            .Where(x => x.Match is not null)
+            .OrderByDescending(x => x.Match!.Value.Score);
+
+        foreach (var (index, match) in candidates)
+        {
+            if (taken.Add(match!.Value.Month))
+                dated[index] = match.Value.Month;
+        }
+
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (dated[i] is not null)
+                continue;
+
+            var previous = i > 0 ? dated[i - 1] : null;
+            var guess = previous?.AddMonths(1) ?? FromLabel(i);
+            while (!taken.Add(guess))
+                guess = guess.AddMonths(1);
+            dated[i] = guess;
+        }
+
+        return dated.Select(d => d!).ToArray();
+
+        ReferenceMonth FromLabel(int index)
+        {
+            // Walk back from the newest block using labels only (no tab 4 to compare with)
+            var month = LatestNotAfter(blocks[^1].Month, currentMonth);
+            for (var j = blocks.Count - 2; j >= index; j--)
+                month = new ReferenceMonth(blocks[j].Month < month.Month ? month.Year : month.Year - 1, blocks[j].Month);
+            return month;
+        }
+    }
+
+    private static (ReferenceMonth Month, int Score)? BestMatch(List<ParsedLine> lines, IReadOnlyDictionary<ReferenceMonth, ParsedMonth> paidByMonth)
+    {
+        var paid = lines.Where(l => l.Amount > 0m).Select(l => l.Amount).ToList();
+        if (paid.Count < 3)
+            return null;
+
+        var best = paidByMonth.Values
+            .Where(m => m.Residents.Count > 0)
+            .Select(m => (m.Month, Score: CountCommon(paid, m.Residents.Select(r => r.Amount).ToList())))
+            .OrderByDescending(x => x.Score)
+            .ThenByDescending(x => x.Month)
+            .FirstOrDefault();
+
+        return best.Score >= 3 ? best : null;
+    }
+
+    /// <summary>How many amounts appear in both lists (each amount used once).</summary>
+    private static int CountCommon(List<decimal> first, List<decimal> second)
+    {
+        var remaining = second.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
+        var count = 0;
+        foreach (var amount in first)
+        {
+            if (remaining.TryGetValue(amount, out var left) && left > 0)
+            {
+                remaining[amount] = left - 1;
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    // ---------- helpers ----------
+
+    private static ReferenceMonth LatestNotAfter(int month, ReferenceMonth current) =>
+        new(month <= current.Month ? current.Year : current.Year - 1, month);
+
+    private static int? MonthIndex(string text)
+    {
+        var index = Array.IndexOf(MonthNames, Normalize(text));
+        return index < 0 ? null : index + 1;
+    }
+
+    /// <summary>Numbers come as numbers; text like "R$ 1.203,72", "-R$ 50,00" or "R$459,18" is parsed too. "-" means nothing.</summary>
+    internal static decimal? Amount(SpreadsheetCell cell)
+    {
+        if (cell.Number is { } number)
+            return Math.Round(number, 2);
+
+        var text = cell.Text.Replace("R$", string.Empty, StringComparison.Ordinal).Replace(" ", string.Empty).Replace(" ", string.Empty);
+        if (text.Length == 0 || text == "-")
+            return null;
+
+        return decimal.TryParse(text, NumberStyles.Number | NumberStyles.AllowLeadingSign, Brazil, out var value)
+            ? Math.Round(value, 2)
+            : null;
+    }
+
+    internal static string Normalize(string text) => ImportRule.Normalize(text ?? string.Empty);
+}
+
+public sealed record ParsedHistory(
+    IReadOnlyList<ParsedMonth> Months,
+    (ReferenceMonth First, ReferenceMonth Last)? PaymentsRange,
+    (ReferenceMonth First, ReferenceMonth Last)? ExpensesRange,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>One month in system terms (named after its expenses).</summary>
+public sealed record ParsedMonth(ReferenceMonth Month, List<ParsedAmount> Residents, List<ParsedLine> Expenses);
+
+/// <param name="Name">As written in the spreadsheet (nicknames vary: they are mapped to residents on import).</param>
+public sealed record ParsedAmount(string Name, decimal Amount);
+
+/// <param name="Amount">Positive (already turned from the spreadsheet's negative value).</param>
+public sealed record ParsedLine(string Who, string What, decimal Amount);

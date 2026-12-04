@@ -8,6 +8,7 @@ const links = [
   { to: '/', label: 'Painel', icon: 'pi pi-chart-bar' },
   { to: '/fechamento', label: 'Fechamento', icon: 'pi pi-calculator' },
   { to: '/conferencia', label: 'Conferência', icon: 'pi pi-check-square' },
+  { to: '/fluxo-de-caixa', label: 'Fluxo de caixa', icon: 'pi pi-wallet' },
   { to: '/historico', label: 'Histórico', icon: 'pi pi-history' },
   { to: '/configuracoes', label: 'Configurações', icon: 'pi pi-cog' },
 ]
