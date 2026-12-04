@@ -231,6 +231,38 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
             recurringExpenseId);
     }
 
+    /// <summary>
+    /// Brings a recurring bill registered after the month was opened: with a default amount it becomes an expense,
+    /// without one it waits for the amount. Bills the month already has (or waits for) are left alone.
+    /// </summary>
+    /// <returns>True when the bill was added.</returns>
+    public bool BringRecurringExpense(RecurringExpense recurringExpense)
+    {
+        Guard.Against.Null(recurringExpense, nameof(recurringExpense));
+        EnsureIsOpen();
+
+        var alreadyHere = _expenses.Any(e => e.RecurringExpenseId == recurringExpense.Id)
+            || _expectedExpenses.Any(x => x.RecurringExpenseId == recurringExpense.Id);
+        if (alreadyHere) return false;
+
+        if (recurringExpense.DefaultAmount is { } amount)
+            AddExpense(recurringExpense.Category, recurringExpense.Description, amount, source: ExpenseSource.Recurring, recurringExpenseId: recurringExpense.Id);
+        else
+            ExpectExpense(recurringExpense);
+
+        return true;
+    }
+
+    /// <summary>
+    /// A month can be thrown away only while it is open (nothing was published or paid yet), e.g. to open it again
+    /// after registering the recurring bills.
+    /// </summary>
+    public void EnsureCanBeDeleted()
+    {
+        if (Status != BillingPeriodStatus.Open || _payments.Count > 0)
+            throw new DomainException($"Billing period {ReferenceMonth} is {Status}: only an open month can be deleted. Reopen it first.");
+    }
+
     /// <summary>"This bill did not come this month": stops waiting for it.</summary>
     public void DismissExpectedExpense(Guid recurringExpenseId)
     {

@@ -59,6 +59,25 @@ public sealed class BillingPeriodService(
         return BillingPeriodMapper.ToDto(period);
     }
 
+    /// <summary>Throws an open month away (e.g. it was opened before the recurring bills were registered).</summary>
+    public async Task DeleteAsync(string month, CancellationToken cancellationToken = default)
+    {
+        var period = await FindAsync(month, cancellationToken);
+        period.EnsureCanBeDeleted();
+        billingPeriods.Remove(period);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Brings the recurring bills registered after the month was opened.</summary>
+    public async Task<BillingPeriodDto> BringRecurringExpensesAsync(string month, CancellationToken cancellationToken = default)
+    {
+        var period = await FindAsync(month, cancellationToken);
+        foreach (var recurring in await recurringExpenses.ListAsync(onlyActive: true, cancellationToken))
+            period.BringRecurringExpense(recurring);
+
+        return await SaveAsync(period, cancellationToken);
+    }
+
     public async Task<BillingPeriodDto> AssignResidentAsync(string month, AssignResidentRequest request, CancellationToken cancellationToken = default)
     {
         var period = await FindAsync(month, cancellationToken);
