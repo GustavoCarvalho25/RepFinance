@@ -8,7 +8,10 @@ namespace RepFinance.Api.ErrorHandling;
 /// The single place where exceptions become HTTP responses (RFC 9457 "Problem Details").
 /// Services and repositories just throw; nobody needs try/catch + log + rethrow.
 /// </summary>
-internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetailsService, ILogger<ApiExceptionHandler> logger)
+internal sealed class ApiExceptionHandler(
+    IProblemDetailsService problemDetailsService,
+    ILogger<ApiExceptionHandler> logger,
+    IHostEnvironment environment)
     : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -35,8 +38,10 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetailsS
             {
                 Status = status,
                 Title = title,
-                // Never leak internal details of unexpected errors to the client.
-                Detail = status >= StatusCodes.Status500InternalServerError ? null : exception.Message
+                // Never leak internal details of unexpected errors in production; locally they save a trip to the logs.
+                Detail = status < StatusCodes.Status500InternalServerError || environment.IsDevelopment()
+                    ? exception.Message
+                    : null
             }
         });
     }
