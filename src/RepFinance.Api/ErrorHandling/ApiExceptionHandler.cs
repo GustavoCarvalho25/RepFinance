@@ -1,0 +1,43 @@
+using Microsoft.AspNetCore.Diagnostics;
+using RepFinance.Application.Common;
+using RepFinance.Domain.Exceptions;
+
+namespace RepFinance.Api.ErrorHandling;
+
+/// <summary>
+/// The single place where exceptions become HTTP responses (RFC 9457 "Problem Details").
+/// Services and repositories just throw; nobody needs try/catch + log + rethrow.
+/// </summary>
+internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetailsService, ILogger<ApiExceptionHandler> logger)
+    : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        var (status, title) = exception switch
+        {
+            NotFoundException => (StatusCodes.Status404NotFound, "Resource not found"),
+            DomainException => (StatusCodes.Status422UnprocessableEntity, "Business rule violated"),
+            BadHttpRequestException badRequest => (badRequest.StatusCode, "Invalid request"),
+            ArgumentException => (StatusCodes.Status400BadRequest, "Invalid request"),
+            _ => (StatusCodes.Status500InternalServerError, "Unexpected error")
+        };
+
+        if (status >= StatusCodes.Status500InternalServerError)
+            logger.LogError(exception, "Unhandled exception for {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+
+        httpContext.Response.StatusCode = status;
+
+        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails =
+            {
+                Status = status,
+                Title = title,
+                // Never leak internal details of unexpected errors to the client.
+                Detail = status >= StatusCodes.Status500InternalServerError ? null : exception.Message
+            }
+        });
+    }
+}

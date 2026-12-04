@@ -1,11 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/RepFinance.Domain/RepFinance.Domain.csproj" />
+    <Project Path="src/RepFinance.Application/RepFinance.Application.csproj" />
     <Project Path="src/RepFinance.Infrastructure/RepFinance.Infrastructure.csproj" />
     <Project Path="src/RepFinance.Api/RepFinance.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/RepFinance.Domain.Tests/RepFinance.Domain.Tests.csproj" />
     <Project Path="tests/RepFinance.Integration.Tests/RepFinance.Integration.Tests.csproj" />
+    <Project Path="tests/RepFinance.Api.Tests/RepFinance.Api.Tests.csproj" />
   </Folder>
 </Solution>

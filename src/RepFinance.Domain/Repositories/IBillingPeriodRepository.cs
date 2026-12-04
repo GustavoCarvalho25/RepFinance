@@ -13,6 +13,9 @@ public interface IBillingPeriodRepository
     /// <summary>The most recent billing period, used to open the next month.</summary>
     Task<BillingPeriod?> GetLatestAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>All billing periods, most recent first.</summary>
+    Task<IReadOnlyList<BillingPeriod>> ListAsync(CancellationToken cancellationToken = default);
+
     Task<bool> ExistsAsync(ReferenceMonth referenceMonth, CancellationToken cancellationToken = default);
 
     void Add(BillingPeriod billingPeriod);

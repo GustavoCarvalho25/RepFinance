@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RepFinance.Application\RepFinance.Application.csproj" />
     <ProjectReference Include="..\RepFinance.Infrastructure\RepFinance.Infrastructure.csproj" />
   </ItemGroup>
 

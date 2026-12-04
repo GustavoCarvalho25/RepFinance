@@ -35,11 +35,13 @@ dotnet ef database update --project src/RepFinance.Infrastructure --startup-proj
 ```
 src/
   RepFinance.Domain/      Regras de negócio. Sem dependências de infraestrutura.
+  RepFinance.Application/     Casos de uso (serviços) e DTOs.
   RepFinance.Infrastructure/  EF Core + Npgsql: DbContext, mapeamentos, repositórios.
   RepFinance.Api/         Host HTTP.
 tests/
   RepFinance.Domain.Tests/
   RepFinance.Integration.Tests/  Postgres real via Testcontainers.
+  RepFinance.Api.Tests/          API em memória + Postgres real: fluxo completo via HTTP.
 docs/learning/            Notas de cada fase: o que foi feito e por quê.
 ```
 
@@ -48,7 +50,7 @@ docs/learning/            Notas de cada fase: o que foi feito e por quê.
 - [x] Fase 1: Fundação (solution, CI, Docker)
 - [x] Fase 2: Domínio + calculadora validada contra a planilha (set/2026)
 - [x] Fase 3: Persistência (EF Core + Postgres + Testcontainers)
-- [ ] Fase 4: API (casos de uso, validação, ProblemDetails, OpenAPI)
+- [x] Fase 4: API (casos de uso, validação, ProblemDetails, OpenAPI)
 - [ ] Fase 5: Front em Vue
 - [ ] Fase 6: Deploy (Render + Neon) e login
 - [ ] Fase 7: Importar histórico da planilha e extrato do Itaú

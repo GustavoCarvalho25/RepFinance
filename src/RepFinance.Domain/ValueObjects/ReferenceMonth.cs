@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Ardalis.GuardClauses;
 
 namespace RepFinance.Domain.ValueObjects;
@@ -19,6 +20,29 @@ public sealed record ReferenceMonth : IComparable<ReferenceMonth>
 
         Year = year;
         Month = month;
+    }
+
+    /// <summary>Parses "2026-09" (the format used in URLs, e.g. /api/billing-periods/2026-09).</summary>
+    public static ReferenceMonth Parse(string value) =>
+        TryParse(value, out var month)
+            ? month
+            : throw new ArgumentException($"'{value}' is not a valid month. Use the format yyyy-MM (e.g. 2026-09).", nameof(value));
+
+    public static bool TryParse(string? value, [NotNullWhen(true)] out ReferenceMonth? month)
+    {
+        month = null;
+
+        if (value is not { Length: 7 } || value[4] != '-')
+            return false;
+
+        if (!int.TryParse(value.AsSpan(0, 4), out var year) || !int.TryParse(value.AsSpan(5, 2), out var monthNumber))
+            return false;
+
+        if (year is < 2000 or > 2100 || monthNumber is < 1 or > 12)
+            return false;
+
+        month = new ReferenceMonth(year, monthNumber);
+        return true;
     }
 
     public ReferenceMonth Next() => Month == 12 ? new(Year + 1, 1) : new(Year, Month + 1);

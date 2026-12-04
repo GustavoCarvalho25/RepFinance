@@ -1,0 +1,142 @@
+using RepFinance.Application.Common;
+using RepFinance.Domain.Entities;
+using RepFinance.Domain.Enums;
+using RepFinance.Domain.Exceptions;
+using RepFinance.Domain.Repositories;
+using RepFinance.Domain.SeedWork;
+using RepFinance.Domain.ValueObjects;
+
+namespace RepFinance.Application.BillingPeriods;
+
+/// <summary>
+/// Every use case has the same shape: load the aggregate → call ONE domain method → save → return a DTO.
+/// The rules live in BillingPeriod; this class only coordinates.
+/// </summary>
+public sealed class BillingPeriodService(
+    IBillingPeriodRepository billingPeriods,
+    IResidentRepository residents,
+    IRoomRepository rooms,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+{
+    public async Task<IReadOnlyList<BillingPeriodSummaryDto>> ListAsync(CancellationToken cancellationToken = default) =>
+        (await billingPeriods.ListAsync(cancellationToken)).Select(BillingPeriodMapper.ToSummary).ToList();
+
+    public async Task<BillingPeriodDto> GetAsync(string month, CancellationToken cancellationToken = default) =>
+        BillingPeriodMapper.ToDto(await FindAsync(month, cancellationToken));
+
+    /// <summary>"Abrir o novo aluguel": creates the month, copying settings and occupancies from the previous one.</summary>
+    public async Task<BillingPeriodDto> OpenAsync(OpenBillingPeriodRequest request, CancellationToken cancellationToken = default)
+    {
+        var referenceMonth = ReferenceMonth.Parse(request.ReferenceMonth);
+
+        if (await billingPeriods.ExistsAsync(referenceMonth, cancellationToken))
+            throw new DomainException($"Billing period {referenceMonth} already exists.");
+
+        var previous = (await billingPeriods.ListAsync(cancellationToken))
+            .FirstOrDefault(p => p.ReferenceMonth.CompareTo(referenceMonth) < 0);
+
+        var period = new BillingPeriod(referenceMonth, previous?.Settings ?? BillingSettings.Default);
+
+        if (request.CopyOccupanciesFromPrevious && previous is not null)
+            await CopyOccupanciesAsync(previous, period, cancellationToken);
+
+        billingPeriods.Add(period);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return BillingPeriodMapper.ToDto(period);
+    }
+
+    public async Task<BillingPeriodDto> AssignResidentAsync(string month, AssignResidentRequest request, CancellationToken cancellationToken = default)
+    {
+        var period = await FindAsync(month, cancellationToken);
+        var resident = await residents.GetByIdAsync(request.ResidentId, cancellationToken)
+            ?? throw new NotFoundException($"Resident {request.ResidentId} was not found.");
+        var room = await rooms.GetByIdAsync(request.RoomId, cancellationToken)
+            ?? throw new NotFoundException($"Room {request.RoomId} was not found.");
+
+        period.AssignResident(resident, room);
+        return await SaveAsync(period, cancellationToken);
+    }
+
+    public Task<BillingPeriodDto> UnassignResidentAsync(string month, Guid residentId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(month, period => period.UnassignResident(residentId), cancellationToken);
+
+    public Task<BillingPeriodDto> AddExpenseAsync(string month, AddExpenseRequest request, CancellationToken cancellationToken = default) =>
+        ChangeAsync(
+            month,
+            period => period.AddExpense(request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId),
+            cancellationToken);
+
+    public Task<BillingPeriodDto> RemoveExpenseAsync(string month, Guid expenseId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(month, period => period.RemoveExpense(expenseId), cancellationToken);
+
+    public Task<BillingPeriodDto> AddAdjustmentAsync(string month, AddAdjustmentRequest request, CancellationToken cancellationToken = default) =>
+        ChangeAsync(
+            month,
+            period => period.AddAdjustment(request.ResidentId, request.Type, new Money(request.Amount), request.Reason),
+            cancellationToken);
+
+    public Task<BillingPeriodDto> RemoveAdjustmentAsync(string month, Guid adjustmentId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(month, period => period.RemoveAdjustment(adjustmentId), cancellationToken);
+
+    public async Task<IReadOnlyList<StatementDto>> PreviewAsync(string month, CancellationToken cancellationToken = default)
+    {
+        var period = await FindAsync(month, cancellationToken);
+
+        return period.PreviewStatements()
+            .OrderBy(s => s.ResidentName, StringComparer.Ordinal)
+            .Select(BillingPeriodMapper.ToDto)
+            .ToList();
+    }
+
+    public Task<BillingPeriodDto> PublishAsync(string month, CancellationToken cancellationToken = default) =>
+        ChangeAsync(month, period => period.Publish(timeProvider.GetUtcNow()), cancellationToken);
+
+    public Task<BillingPeriodDto> ReopenAsync(string month, CancellationToken cancellationToken = default) =>
+        ChangeAsync(month, period => period.Reopen(), cancellationToken);
+
+    public async Task<string> GetWhatsAppMessageAsync(string month, CancellationToken cancellationToken = default)
+    {
+        var period = await FindAsync(month, cancellationToken);
+
+        if (period.Status == BillingPeriodStatus.Open)
+            throw new DomainException($"Publish {period.ReferenceMonth} before sending the message to the group.");
+
+        return WhatsAppMessageFormatter.Format(period.ReferenceMonth, period.TotalExpenses, period.Statements);
+    }
+
+    private async Task CopyOccupanciesAsync(BillingPeriod previous, BillingPeriod period, CancellationToken cancellationToken)
+    {
+        foreach (var occupancy in previous.Occupancies)
+        {
+            var resident = await residents.GetByIdAsync(occupancy.ResidentId, cancellationToken);
+            var room = await rooms.GetByIdAsync(occupancy.RoomId, cancellationToken);
+
+            // People who moved out (inactive) are not carried over. The room's CURRENT score is used.
+            if (resident is { IsActive: true } && room is not null)
+                period.AssignResident(resident, room);
+        }
+    }
+
+    private async Task<BillingPeriodDto> ChangeAsync(string month, Action<BillingPeriod> change, CancellationToken cancellationToken)
+    {
+        var period = await FindAsync(month, cancellationToken);
+        change(period);
+        return await SaveAsync(period, cancellationToken);
+    }
+
+    private async Task<BillingPeriodDto> SaveAsync(BillingPeriod period, CancellationToken cancellationToken)
+    {
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return BillingPeriodMapper.ToDto(period);
+    }
+
+    private async Task<BillingPeriod> FindAsync(string month, CancellationToken cancellationToken)
+    {
+        var referenceMonth = ReferenceMonth.Parse(month);
+
+        return await billingPeriods.GetByReferenceMonthAsync(referenceMonth, cancellationToken)
+            ?? throw new NotFoundException($"Billing period {referenceMonth} was not found.");
+    }
+}
