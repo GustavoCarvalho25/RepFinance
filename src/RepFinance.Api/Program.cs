@@ -3,8 +3,10 @@ using RepFinance.Api.Endpoints;
 using RepFinance.Api.ErrorHandling;
 using RepFinance.Application.BankStatements;
 using RepFinance.Application.BillingPeriods;
+using RepFinance.Application.CashFlow;
 using RepFinance.Application.Dashboard;
 using RepFinance.Application.ImportRules;
+using RepFinance.Application.Imports;
 using RepFinance.Application.RecurringExpenses;
 using RepFinance.Application.Residents;
 using RepFinance.Application.Rooms;
@@ -30,6 +32,9 @@ builder.Services.AddScoped<ImportRuleService>();
 builder.Services.AddScoped<BankStatementService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<SettlementService>();
+builder.Services.AddScoped<ResidentHistoryService>();
+builder.Services.AddScoped<CashFlowService>();
+builder.Services.AddScoped<HistoryImportService>();
 builder.Services.AddSingleton(TimeProvider.System); // injectable clock: tests can replace it
 
 // CORS: in production the frontend (Render static site) lives on another domain than the API.
@@ -83,6 +88,7 @@ app.MapBillingPeriodEndpoints();
 app.MapSettingsEndpoints();
 app.MapInsightsEndpoints();
 app.MapSettlementEndpoints();
+app.MapHistoryEndpoints();
 
 app.Run();
 

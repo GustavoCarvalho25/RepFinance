@@ -34,6 +34,9 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     public BillingSettings Settings { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
 
+    /// <summary>Came from the old spreadsheet: amounts were recorded, not calculated, so it can never be recalculated.</summary>
+    public bool IsImported { get; private set; }
+
     public IReadOnlyCollection<Expense> Expenses => _expenses.AsReadOnly();
     public IReadOnlyCollection<Occupancy> Occupancies => _occupancies.AsReadOnly();
     public IReadOnlyCollection<Adjustment> Adjustments => _adjustments.AsReadOnly();
@@ -54,12 +57,16 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     public Money TotalExpenses => Rent + SharedExpenses;
 
     /// <summary>
-    /// Published, every resident's balance is zero (paid, or refunded when negative) and every bill was paid.
+    /// Published, every resident's balance is zero (paid, or refunded when negative) and every bill of the house was paid.
+    /// Purchases a resident paid themselves are not bills: they were settled as a discount on their rent.
     /// </summary>
     public bool IsSettled =>
         Status != BillingPeriodStatus.Open
         && _statements.All(s => BalanceOf(s.ResidentId).Amount == 0m)
-        && _expenses.All(e => e.IsPaid);
+        && HouseBills.All(e => e.IsPaid);
+
+    /// <summary>Expenses paid (or to be paid) from the house account.</summary>
+    public IEnumerable<Expense> HouseBills => _expenses.Where(e => !e.WasPaidByResident);
 
     /// <summary>What is still missing: positive = the resident still owes; negative = the house still owes them.</summary>
     public Money BalanceOf(Guid residentId)
@@ -81,6 +88,59 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     {
         ReferenceMonth = null!;
         Settings = null!;
+    }
+
+    /// <summary>
+    /// Rebuilds a past month from the spreadsheet. With residents it comes already closed, with the amounts the
+    /// spreadsheet recorded (there is nothing to calculate: no rooms or rules were kept). Without residents
+    /// (the rent of that month was not calculated yet) it comes open with its expenses, to be finished here.
+    /// </summary>
+    public static BillingPeriod ImportHistory(HistoricalMonth month)
+    {
+        Guard.Against.Null(month, nameof(month));
+
+        var period = new BillingPeriod(month.ReferenceMonth, BillingSettings.Default) { IsImported = true };
+        var closed = month.Residents.Count > 0;
+        var lastDay = new DateOnly(month.ReferenceMonth.Year, month.ReferenceMonth.Month, 1).AddMonths(1).AddDays(-1);
+
+        foreach (var resident in month.Residents)
+        {
+            if (period.IsOccupant(resident.ResidentId))
+                throw new DomainException($"{resident.Name} appears twice in {month.ReferenceMonth}.");
+
+            period._occupancies.Add(new Occupancy(resident.ResidentId, resident.Name, Guid.Empty, "—", RoomScore.Zero));
+            period._statements.Add(new ResidentStatement(
+                resident.ResidentId, resident.Name, "—",
+                Money.Zero, Money.Zero, Money.Zero,
+                RentSubtotal: resident.AmountDue,
+                Kitty: Money.Zero, Fines: Money.Zero, Reimbursements: Money.Zero, Discounts: Money.Zero));
+        }
+
+        foreach (var item in month.Expenses)
+        {
+            // In an open month nobody is assigned yet, so the payer is kept in the description instead.
+            var payer = closed && item.PaidByResidentId is { } id && period.IsOccupant(id) ? id : (Guid?)null;
+            var expense = new Expense(item.Category, item.Description, item.Amount, payer, ExpenseSource.Manual);
+            if (closed && payer is null)
+                expense.MarkAsPaid(lastDay, null, false); // the spreadsheet only lists bills that were paid
+            period._expenses.Add(expense);
+        }
+
+        foreach (var payment in month.Payments.Where(_ => closed))
+        {
+            if (!period.IsOccupant(payment.ResidentId))
+                continue; // e.g. a payment line for someone who does not appear in that month's column
+
+            period._payments.Add(new Payment(payment.ResidentId, payment.Amount, payment.PaidOn, null, payment.Note));
+        }
+
+        if (closed)
+        {
+            period.Status = BillingPeriodStatus.Closed;
+            period.PublishedAt = new DateTimeOffset(lastDay.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        }
+
+        return period;
     }
 
     public void AssignResident(Resident resident, Room room)
@@ -262,6 +322,9 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     /// </summary>
     public void Reopen()
     {
+        if (IsImported && Status != BillingPeriodStatus.Open)
+            throw new DomainException($"{ReferenceMonth} came from the spreadsheet and cannot be reopened: its amounts were never calculated here.");
+
         switch (Status)
         {
             case BillingPeriodStatus.Closed:
@@ -335,7 +398,7 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         if (!IsSettled)
         {
             var owing = _statements.Where(s => BalanceOf(s.ResidentId).Amount != 0m).Select(s => s.ResidentName);
-            var unpaid = _expenses.Where(e => !e.IsPaid).Select(e => e.Description);
+            var unpaid = HouseBills.Where(e => !e.IsPaid).Select(e => e.Description);
             throw new DomainException(
                 $"{ReferenceMonth} is not settled yet. Residents: [{string.Join(", ", owing)}]. Bills: [{string.Join(", ", unpaid)}].");
         }

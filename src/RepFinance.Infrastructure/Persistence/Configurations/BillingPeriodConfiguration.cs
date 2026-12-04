@@ -19,6 +19,7 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
 
         builder.Property(b => b.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(b => b.PublishedAt);
+        builder.Property(b => b.IsImported).IsRequired().HasDefaultValue(false);
 
         // A complex type has no identity and no table: its properties become columns of BillingPeriods
         // (Settings_SharedAreaShare, Settings_KittyPerResident).
@@ -88,6 +89,7 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
 
         // Calculated from ExpectedExpenses and Expenses: nothing to store.
         builder.Ignore(b => b.PendingExpenses);
+        builder.Ignore(b => b.HouseBills);
 
         // The collections are read-only properties; EF writes through the private backing fields.
         builder.Navigation(b => b.Expenses).UsePropertyAccessMode(PropertyAccessMode.Field);

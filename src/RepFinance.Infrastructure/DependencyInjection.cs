@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RepFinance.Application.BankStatements;
+using RepFinance.Application.Imports;
 using RepFinance.Domain.Repositories;
 using RepFinance.Domain.SeedWork;
 using RepFinance.Infrastructure.BankStatements;
 using RepFinance.Infrastructure.Persistence;
 using RepFinance.Infrastructure.Persistence.Repositories;
+using RepFinance.Infrastructure.Spreadsheets;
 
 namespace RepFinance.Infrastructure;
 
@@ -30,6 +32,8 @@ public static class DependencyInjection
         // Bank statement formats. The import service picks the first one that can read the uploaded file.
         services.AddSingleton<IBankStatementReader, ItauPdfStatementReader>();
         services.AddSingleton<IBankStatementReader, OfxStatementReader>();
+
+        services.AddSingleton<ISpreadsheetReader, XlsxReader>();
 
         return services;
     }
