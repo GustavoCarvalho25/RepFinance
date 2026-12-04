@@ -18,7 +18,7 @@ const mine = computed(() => session.houses.filter((h) => h.role !== null))
 const others = computed(() => session.houses.filter((h) => h.role === null))
 
 function open(house: House) {
-  router.push({ name: 'dashboard', params: { houseId: house.id } })
+  router.push({ name: house.role === 'Resident' ? 'portal' : 'dashboard', params: { houseId: house.id } })
 }
 
 async function create() {

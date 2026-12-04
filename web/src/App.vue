@@ -8,21 +8,27 @@ import { useSession } from './stores/session'
 import { applyBranding } from './utils/branding'
 
 // Named routes: the house in the URL (/c/{houseId}/...) is kept by the router
-const links = [
+const treasurerLinks = [
   { name: 'dashboard', label: 'Painel', icon: 'pi pi-chart-bar' },
   { name: 'closing', label: 'Fechamento', icon: 'pi pi-calculator' },
   { name: 'settlement', label: 'Conferência', icon: 'pi pi-check-square' },
   { name: 'cash-flow', label: 'Fluxo de caixa', icon: 'pi pi-wallet' },
   { name: 'history', label: 'Histórico', icon: 'pi pi-history' },
   { name: 'settings', label: 'Configurações', icon: 'pi pi-cog' },
+  { name: 'portal', label: 'Minha conta', icon: 'pi pi-user' },
 ]
+const residentLinks = [{ name: 'portal', label: 'Minha conta', icon: 'pi pi-user' }]
 
 const session = useSession()
+/** Residents only have their own page; treasurers (and platform admins) have everything. */
+const links = computed(() => (session.house?.role === 'Resident' ? residentLinks : treasurerLinks))
 const router = useRouter()
 
 /** Switching house keeps the same screen (fechamento of one house → fechamento of the other). */
 function switchHouse(houseId: string) {
-  const name = typeof route.name === 'string' && links.some((l) => l.name === route.name) ? route.name : 'dashboard'
+  const target = session.houses.find((h) => h.id === houseId)
+  if (target?.role === 'Resident') return router.push({ name: 'portal', params: { houseId } })
+  const name = typeof route.name === 'string' && treasurerLinks.some((l) => l.name === route.name) ? route.name : 'dashboard'
   // The month belongs to the previous house: the other house opens its own current month
   const params = name === 'closing' || name === 'settlement' ? { houseId, month: '' } : { houseId }
   router.push({ name, params })
@@ -61,7 +67,7 @@ watch(collapsed, (value) => {
 })
 
 /** Name of the current page, shown in the phone's top bar. */
-const pageTitle = computed(() => links.find((l) => l.name === route.name)?.label ?? 'Painel')
+const pageTitle = computed(() => links.value.find((l) => l.name === route.name)?.label ?? 'Painel')
 
 watch(() => route.fullPath, () => (menuOpen.value = false))
 
@@ -82,7 +88,7 @@ function onKeydown(event: KeyboardEvent) {
     </header>
 
     <aside id="sidebar" class="sidebar">
-      <RouterLink :to="{ name: 'dashboard' }" class="brand" @click="menuOpen = false">
+      <RouterLink :to="{ name: links[0]!.name }" class="brand" @click="menuOpen = false">
         <span class="brand-mark" aria-hidden="true">{{ session.house?.name.charAt(0).toUpperCase() ?? 'R' }}</span>
         <span class="nav-label">{{ session.house?.name ?? 'RepFin' }}</span>
       </RouterLink>

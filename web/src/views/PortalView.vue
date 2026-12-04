@@ -1,0 +1,264 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import Button from 'primevue/button'
+import DataTable from 'primevue/datatable'
+import Column from 'primevue/column'
+import DatePicker from 'primevue/datepicker'
+import InputNumber from 'primevue/inputnumber'
+import InputText from 'primevue/inputtext'
+import Message from 'primevue/message'
+import Select from 'primevue/select'
+import Tag from 'primevue/tag'
+import { useConfirm } from 'primevue/useconfirm'
+import { errorMessage } from '../api/http'
+import { portalApi } from '../api/portal'
+import StatusTag from '../components/StatusTag.vue'
+import { useAction } from '../composables/useAction'
+import type { ExpenseCategory, Portal, Purchase, PurchaseStatus } from '../types/api'
+import { categoryLabels, categoryOptions, formatCurrency, formatDate, formatMonth, todayIso } from '../utils/format'
+
+/** The resident's own page: what they owe, what they paid, and the purchases they sent for the house. */
+const { busy, run } = useAction()
+const confirm = useConfirm()
+const portal = ref<Portal | null>(null)
+const loadError = ref<string | null>(null)
+
+onMounted(load)
+
+async function load() {
+  try {
+    portal.value = await portalApi.get()
+  } catch (e) {
+    loadError.value = errorMessage(e)
+  }
+}
+
+const current = computed(() => portal.value?.current ?? null)
+
+// ---------- sending a purchase ----------
+
+const purchaseCategories = categoryOptions.filter((o) => o.value !== 'Rent')
+const form = ref<{ description: string; amount: number | null; purchasedOn: Date; category: ExpenseCategory }>({
+  description: '',
+  amount: null,
+  purchasedOn: new Date(),
+  category: 'Groceries',
+})
+
+async function send() {
+  const { description, amount, purchasedOn, category } = form.value
+  if (!description.trim() || !amount) return
+  const sent = await run(
+    () => portalApi.sendPurchase({ description: description.trim(), amount, purchasedOn: todayIso(purchasedOn), category }),
+    'Compra enviada',
+  )
+  if (sent) {
+    form.value = { description: '', amount: null, purchasedOn: new Date(), category }
+    await load()
+  }
+}
+
+function cancel(purchase: Purchase) {
+  confirm.require({
+    header: 'Cancelar compra',
+    message: `"${purchase.description}" sai da sua conta do mês.`,
+    acceptProps: { label: 'Cancelar compra', severity: 'danger' },
+    rejectProps: { label: 'Voltar', text: true },
+    accept: async () => {
+      if (await run(() => portalApi.cancelPurchase(purchase.id), 'Compra cancelada')) await load()
+    },
+  })
+}
+
+const statusLabels: Record<PurchaseStatus, { label: string; severity: 'success' | 'warn' | 'secondary' }> = {
+  Included: { label: 'No mês', severity: 'success' },
+  Pending: { label: 'Vai para o próximo mês', severity: 'warn' },
+  Removed: { label: 'Removida', severity: 'secondary' },
+}
+</script>
+
+<template>
+  <header class="page-header">
+    <div>
+      <h1>{{ portal ? `Olá, ${portal.name}` : 'Minha conta' }}</h1>
+      <p>Quanto você deve, o que já pagou e o que comprou para a casa.</p>
+    </div>
+  </header>
+
+  <Message v-if="loadError" severity="warn" :closable="false">{{ loadError }}</Message>
+
+  <template v-else-if="portal">
+    <section class="panel bill">
+      <template v-if="current">
+        <div class="bill-top">
+          <div>
+            <span class="muted">{{ formatMonth(current.month) }}</span>
+            <strong class="bill-amount money" :class="{ 'is-refund': current.amountDue < 0 }">
+              {{ current.amountDue < 0 ? `recebe ${formatCurrency(-current.amountDue)}` : formatCurrency(current.amountDue) }}
+            </strong>
+          </div>
+          <StatusTag :status="current.status" />
+        </div>
+        <p v-if="current.isPreview" class="muted">Prévia: o valor ainda pode mudar até o financeiro enviar o mês.</p>
+        <p v-else-if="current.balance === 0" class="is-paid">Pago. Obrigado!</p>
+        <p v-else-if="current.balance > 0" class="is-owing">Falta pagar {{ formatCurrency(current.balance) }}.</p>
+
+        <dl class="breakdown">
+          <div><dt>Aluguel e contas</dt><dd>{{ formatCurrency(current.rentSubtotal) }}</dd></div>
+          <div v-if="current.kitty"><dt>Caixinha</dt><dd>{{ formatCurrency(current.kitty) }}</dd></div>
+          <div v-if="current.fines"><dt>Multas</dt><dd>{{ formatCurrency(current.fines) }}</dd></div>
+          <div v-if="current.reimbursements"><dt>Suas compras (adiantamento)</dt><dd class="is-paid">− {{ formatCurrency(current.reimbursements) }}</dd></div>
+          <div v-if="current.discounts"><dt>Descontos</dt><dd class="is-paid">− {{ formatCurrency(current.discounts) }}</dd></div>
+          <div v-if="!current.isPreview"><dt>Pago</dt><dd>{{ formatCurrency(current.paid) }}</dd></div>
+        </dl>
+      </template>
+      <p v-else class="muted">Você ainda não está em nenhum mês da casa.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Lançar uma compra para a casa</h2>
+          <p v-if="portal.purchasesGoTo">Entra em {{ formatMonth(portal.purchasesGoTo) }} e é descontada do seu aluguel.</p>
+          <p v-else>O mês atual já foi enviado: a compra entra no próximo mês, quando ele for aberto.</p>
+        </div>
+      </div>
+      <form class="purchase-form" @submit.prevent="send">
+        <div class="field grow">
+          <label for="p-description">O que você comprou</label>
+          <InputText id="p-description" v-model="form.description" placeholder="Ex.: cabo de rede" fluid />
+        </div>
+        <div class="field">
+          <label for="p-amount">Valor</label>
+          <InputNumber v-model="form.amount" input-id="p-amount" mode="currency" currency="BRL" locale="pt-BR" :min="0" fluid />
+        </div>
+        <div class="field">
+          <label for="p-date">Data</label>
+          <DatePicker v-model="form.purchasedOn" input-id="p-date" date-format="dd/mm/yy" :max-date="new Date()" fluid />
+        </div>
+        <div class="field">
+          <label for="p-category">Categoria</label>
+          <Select v-model="form.category" input-id="p-category" :options="purchaseCategories" option-label="label" option-value="value" fluid />
+        </div>
+        <Button type="submit" label="Enviar" icon="pi pi-send" :loading="busy" :disabled="!form.description.trim() || !form.amount" />
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header"><h2>Suas compras</h2></div>
+      <DataTable :value="portal.purchases" data-key="id" size="small" paginator :rows="10">
+        <template #empty>Nenhuma compra enviada ainda.</template>
+        <Column field="description" header="Compra" />
+        <Column header="Valor" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
+        </Column>
+        <Column header="Data">
+          <template #body="{ data }">{{ formatDate(data.purchasedOn) }}</template>
+        </Column>
+        <Column header="Categoria">
+          <template #body="{ data }">{{ categoryLabels[data.category as ExpenseCategory] }}</template>
+        </Column>
+        <Column header="Situação">
+          <template #body="{ data }">
+            <Tag :value="statusLabels[data.status as PurchaseStatus].label" :severity="statusLabels[data.status as PurchaseStatus].severity" />
+            <span v-if="data.status === 'Included'" class="muted"> {{ formatMonth(data.month) }}</span>
+            <small v-if="data.status === 'Removed'" class="muted removal">
+              {{ data.removedByResident ? 'cancelada por você' : `pelo financeiro${data.removalReason ? `: ${data.removalReason}` : ''}` }}
+            </small>
+          </template>
+        </Column>
+        <Column header-style="width: 7rem">
+          <template #body="{ data }">
+            <Button v-if="data.status !== 'Removed'" label="Cancelar" size="small" text severity="secondary" @click="cancel(data)" />
+          </template>
+        </Column>
+      </DataTable>
+    </section>
+
+    <section v-if="portal.history.length" class="panel">
+      <div class="panel-header"><h2>Meses anteriores</h2></div>
+      <DataTable :value="portal.history" data-key="month" size="small" paginator :rows="12">
+        <Column header="Mês">
+          <template #body="{ data }">{{ formatMonth(data.month) }}</template>
+        </Column>
+        <Column header="Valor" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.amountDue) }}</template>
+        </Column>
+        <Column header="Pago" class="col-money">
+          <template #body="{ data }">
+            <span :class="data.balance > 0 ? 'is-owing' : 'is-paid'">{{ formatCurrency(data.paid) }}</span>
+          </template>
+        </Column>
+        <Column header="Situação">
+          <template #body="{ data }"><StatusTag :status="data.status" /></template>
+        </Column>
+      </DataTable>
+    </section>
+  </template>
+</template>
+
+<style scoped>
+.bill {
+  margin-bottom: 1.25rem;
+}
+
+.bill-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.bill-top > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.bill-amount {
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 1rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.breakdown dt {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.breakdown dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase-form {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.removal {
+  display: block;
+}
+
+@media (max-width: 900px) {
+  .purchase-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .purchase-form .grow {
+    grid-column: 1 / -1;
+  }
+}
+</style>
