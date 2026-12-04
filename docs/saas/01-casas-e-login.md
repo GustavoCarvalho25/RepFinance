@@ -29,3 +29,14 @@ O `HouseId` é uma *shadow property*: existe na tabela, mas não nas entidades d
 - As telas continuam chamando `/api/residents`. O `http.ts` troca para `/api/houses/{casa ativa}/residents`.
 - As rotas ficam em `/c/{houseId}/...`. Links por nome (`{ name: 'closing' }`) mantêm a casa sozinhos.
 - O `RouterView` tem `key` = casa: trocar de casa remonta a tela, e nada da casa anterior fica nela.
+
+## Banco local da branch `saas`
+
+A branch `saas` usa outro container (`repfin-saas-postgres`, porta **5433**, volume `repfin-saas-data`). O `appsettings.Development.json` dela já aponta para esse banco:
+
+```bash
+docker compose up -d postgres-saas   # sobe só o banco do SaaS
+dotnet run --project src/RepFinance.Api
+```
+
+Voltando para a `main`, o `appsettings` volta para a porta 5432, que é o banco da rep, intacto. Os dois containers podem ficar ligados juntos.
