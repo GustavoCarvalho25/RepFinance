@@ -52,6 +52,11 @@ export const useSession = defineStore('session', () => {
     await load()
   }
 
+  async function changeColors(id: string, primaryColor: string | null, sidebarColor: string | null) {
+    await http.put<House>(`/api/houses/${id}/colors`, { primaryColor, sidebarColor })
+    await load()
+  }
+
   function selectHouse(id: string | null) {
     houseId.value = id
     setActiveHouse(id)
@@ -79,5 +84,5 @@ export const useSession = defineStore('session', () => {
     selectHouse(null)
   }
 
-  return { me, loaded, houses, house, houseId, load, login, register, logout, createHouse, renameHouse, selectHouse, preferredHouseId, clear }
+  return { me, loaded, houses, house, houseId, load, login, register, logout, createHouse, renameHouse, changeColors, selectHouse, preferredHouseId, clear }
 })
