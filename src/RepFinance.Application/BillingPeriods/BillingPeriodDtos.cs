@@ -19,6 +19,8 @@ public sealed record BillingPeriodDto(
     DateTimeOffset? PublishedAt,
     decimal SharedAreaPercent,
     decimal KittyPerResident,
+    string RentRule,
+    string BillsRule,
     decimal Rent,
     decimal SharedExpenses,
     decimal TotalExpenses,
@@ -31,7 +33,10 @@ public sealed record BillingPeriodDto(
     decimal TotalDue,
     bool IsSettled);
 
-public sealed record OccupancyDto(Guid ResidentId, string ResidentName, Guid RoomId, string RoomName, decimal RoomScore);
+/// <param name="FixedAmount">Rent this resident pays when the rule is "Fixed"; <paramref name="Weight"/> when splitting by weight.</param>
+public sealed record OccupancyDto(Guid ResidentId, string ResidentName, Guid RoomId, string RoomName, decimal RoomScore, decimal? FixedAmount, decimal? Weight);
+
+public sealed record OccupancySplitRequest(decimal? FixedAmount, decimal? Weight);
 
 /// <param name="Source">"Manual", "Recurring" or "BankStatement".</param>
 public sealed record ExpenseDto(
@@ -98,6 +103,8 @@ public sealed record UpdateExpenseRequest(ExpenseCategory Category, string Descr
 
 /// <param name="SharedAreaPercent">Part of the rent split equally among everyone, e.g. 50.</param>
 /// <param name="KittyPerResident">"Caixinha" each resident adds every month, e.g. 10.</param>
-public sealed record UpdateSettingsRequest(decimal SharedAreaPercent, decimal KittyPerResident);
+/// <param name="RentRule">RoomScore, Equal, Fixed or Weight; null keeps the current rule (same for <paramref name="BillsRule"/>: Equal, Weight or Included).</param>
+public sealed record UpdateSettingsRequest(
+    decimal SharedAreaPercent, decimal KittyPerResident, RentSplitRule? RentRule = null, BillsSplitRule? BillsRule = null);
 
 public sealed record AddAdjustmentRequest(Guid ResidentId, AdjustmentType Type, decimal Amount, string Reason);
