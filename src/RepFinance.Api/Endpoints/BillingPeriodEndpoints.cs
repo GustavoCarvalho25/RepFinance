@@ -1,0 +1,76 @@
+using RepFinance.Application.BillingPeriods;
+
+namespace RepFinance.Api.Endpoints;
+
+/// <summary>
+/// Months are identified by "yyyy-MM" in the URL (/api/billing-periods/2026-09) instead of a Guid:
+/// readable, and there is only one billing period per month.
+/// </summary>
+internal static class BillingPeriodEndpoints
+{
+    public static IEndpointRouteBuilder MapBillingPeriodEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/billing-periods").WithTags("Billing periods");
+
+        group.MapGet("/", async (BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ListAsync(ct)))
+            .WithSummary("Lists billing periods, most recent first");
+
+        group.MapGet("/{month}", async (string month, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.GetAsync(month, ct)))
+            .WithSummary("Gets a billing period with expenses, occupancies, adjustments and statements");
+
+        group.MapPost("/", async (OpenBillingPeriodRequest request, BillingPeriodService service, CancellationToken ct) =>
+            {
+                var period = await service.OpenAsync(request, ct);
+                return TypedResults.Created($"/api/billing-periods/{period.ReferenceMonth}", period);
+            })
+            .WithSummary("Opens a new month (copies settings and occupancies from the previous one)");
+
+        // Occupancies
+        group.MapPost("/{month}/occupancies", async (string month, AssignResidentRequest request, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.AssignResidentAsync(month, request, ct)))
+            .WithSummary("Puts a resident in a room for this month");
+
+        group.MapDelete("/{month}/occupancies/{residentId:guid}", async (string month, Guid residentId, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.UnassignResidentAsync(month, residentId, ct)))
+            .WithSummary("Removes a resident from this month");
+
+        // Expenses
+        group.MapPost("/{month}/expenses", async (string month, AddExpenseRequest request, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.AddExpenseAsync(month, request, ct)))
+            .WithSummary("Adds an expense (set paidByResidentId when a resident paid it, to reimburse them)");
+
+        group.MapDelete("/{month}/expenses/{expenseId:guid}", async (string month, Guid expenseId, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.RemoveExpenseAsync(month, expenseId, ct)))
+            .WithSummary("Removes an expense");
+
+        // Adjustments
+        group.MapPost("/{month}/adjustments", async (string month, AddAdjustmentRequest request, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.AddAdjustmentAsync(month, request, ct)))
+            .WithSummary("Adds a fine or a discount to a resident");
+
+        group.MapDelete("/{month}/adjustments/{adjustmentId:guid}", async (string month, Guid adjustmentId, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.RemoveAdjustmentAsync(month, adjustmentId, ct)))
+            .WithSummary("Removes a fine or discount");
+
+        // Closing the month
+        group.MapGet("/{month}/preview", async (string month, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.PreviewAsync(month, ct)))
+            .WithSummary("Calculates what each resident would pay, without saving");
+
+        group.MapPost("/{month}/publish", async (string month, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.PublishAsync(month, ct)))
+            .WithSummary("Freezes the statements of the month");
+
+        group.MapPost("/{month}/reopen", async (string month, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ReopenAsync(month, ct)))
+            .WithSummary("Reopens a published month to fix a mistake");
+
+        group.MapGet("/{month}/whatsapp-message", async (string month, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Text(await service.GetWhatsAppMessageAsync(month, ct)))
+            .WithSummary("Text ready to paste in the WhatsApp group");
+
+        return app;
+    }
+}

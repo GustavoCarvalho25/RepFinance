@@ -39,4 +39,22 @@ public class ReferenceMonthTests
 
         months.Order().Should().Equal(new ReferenceMonth(2025, 12), new ReferenceMonth(2026, 1), new ReferenceMonth(2026, 9));
     }
+
+    [Fact]
+    public void Parse_ShouldReadTheUrlFormat()
+    {
+        ReferenceMonth.Parse("2026-09").Should().Be(new ReferenceMonth(2026, 9));
+    }
+
+    [Theory]
+    [InlineData("2026-9")]
+    [InlineData("2026-13")]
+    [InlineData("09-2026")]
+    [InlineData("setembro")]
+    [InlineData("")]
+    public void TryParse_WithInvalidValue_ShouldReturnFalse(string value)
+    {
+        ReferenceMonth.TryParse(value, out var month).Should().BeFalse();
+        month.Should().BeNull();
+    }
 }

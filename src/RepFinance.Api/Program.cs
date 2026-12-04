@@ -1,3 +1,9 @@
+using System.Text.Json.Serialization;
+using RepFinance.Api.Endpoints;
+using RepFinance.Api.ErrorHandling;
+using RepFinance.Application.BillingPeriods;
+using RepFinance.Application.Residents;
+using RepFinance.Application.Rooms;
 using RepFinance.Infrastructure;
 using Scalar.AspNetCore;
 
@@ -10,10 +16,26 @@ var connectionString = builder.Configuration.GetConnectionString("RepFinance")
 
 builder.Services.AddInfrastructure(connectionString);
 
+// Use cases (one instance per request, like the DbContext they depend on)
+builder.Services.AddScoped<ResidentService>();
+builder.Services.AddScoped<RoomService>();
+builder.Services.AddScoped<BillingPeriodService>();
+builder.Services.AddSingleton(TimeProvider.System); // injectable clock: tests can replace it
+
+// Errors as RFC 9457 Problem Details, all handled in one place
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
+// Enums travel as text ("Groceries") instead of numbers (8)
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
 // Generates the OpenAPI document (the JSON that describes every endpoint) from the code itself.
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
@@ -30,4 +52,11 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = Dat
     .WithSummary("Checks whether the API is running")
     .WithTags("System");
 
+app.MapResidentEndpoints();
+app.MapRoomEndpoints();
+app.MapBillingPeriodEndpoints();
+
 app.Run();
+
+// Makes the auto-generated Program class visible to WebApplicationFactory<Program> in the API tests.
+public partial class Program;

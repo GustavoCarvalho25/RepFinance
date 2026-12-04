@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Use cases: orchestrate the domain (load aggregate → call its methods → save) and map to DTOs.
+       No HTTP, no EF Core: only the domain and its repository interfaces. -->
+  <ItemGroup>
+    <ProjectReference Include="..\RepFinance.Domain\RepFinance.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

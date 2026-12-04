@@ -24,6 +24,9 @@ internal sealed class BillingPeriodRepository(RepFinanceDbContext context) : IBi
     public Task<BillingPeriod?> GetLatestAsync(CancellationToken cancellationToken = default) =>
         Aggregate.OrderByDescending(b => b.ReferenceMonth).FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<BillingPeriod>> ListAsync(CancellationToken cancellationToken = default) =>
+        await Aggregate.OrderByDescending(b => b.ReferenceMonth).ToListAsync(cancellationToken);
+
     public Task<bool> ExistsAsync(ReferenceMonth referenceMonth, CancellationToken cancellationToken = default) =>
         context.BillingPeriods.AnyAsync(b => b.ReferenceMonth == referenceMonth, cancellationToken);
 
