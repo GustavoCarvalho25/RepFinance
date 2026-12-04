@@ -1,5 +1,5 @@
 import { http } from './http'
-import type { Dashboard, ExpenseCategory, ImportRule, RecurringExpense, Resident, Room } from '../types/api'
+import type { Dashboard, ExpenseCategory, ExpenseDescription, ImportRule, RecurringExpense, Resident, Room } from '../types/api'
 
 export interface RecurringExpenseInput {
   description: string
@@ -82,7 +82,17 @@ export const importRulesApi = {
 }
 
 export const dashboardApi = {
+  /** months = 0 brings the whole history. */
   async get(months = 12) {
     return (await http.get<Dashboard>('/api/dashboard', { params: { months } })).data
+  },
+}
+
+export const expenseCatalogApi = {
+  async list() {
+    return (await http.get<ExpenseDescription[]>('/api/expenses/descriptions')).data
+  },
+  async recategorize(description: string, from: ExpenseCategory, to: ExpenseCategory) {
+    return (await http.put<{ changed: number }>('/api/expenses/category', { description, from, to })).data
   },
 }

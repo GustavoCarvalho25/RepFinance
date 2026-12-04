@@ -1,20 +1,36 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Chart from 'primevue/chart'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
+import Select from 'primevue/select'
+import SelectButton from 'primevue/selectbutton'
 import CycleHero from '../components/CycleHero.vue'
 import OpenMonthDialog from '../components/OpenMonthDialog.vue'
+import ColumnFilter from '../components/ColumnFilter.vue'
 import { billingPeriodsApi } from '../api/billingPeriods'
 import { dashboardApi } from '../api/settings'
 import { settlementApi } from '../api/settlement'
 import { useAction } from '../composables/useAction'
 import { useMonths } from '../composables/useMonths'
+import { useTableFilters } from '../composables/useTableFilters'
 import type { BillingPeriod, Dashboard, ExpenseCategory, Settlement } from '../types/api'
 import { categoryLabels, formatCurrency, formatMonth, shortMonth } from '../utils/format'
 import { categoryColors } from '../utils/chartColors'
+import {
+  amountOf,
+  byYear,
+  categoryRanking,
+  change,
+  expensesOf,
+  formatChange,
+  pickPeriod,
+  sum,
+  type PeriodChoice,
+  type PeriodKind,
+} from '../utils/analytics'
 
 const router = useRouter()
 const { run } = useAction()
@@ -33,7 +49,7 @@ async function load() {
     const published = latest('Published')
     const open = latest('Open')
     const [data, settlement, period] = await Promise.all([
-      dashboardApi.get(12),
+      dashboardApi.get(0), // the whole history: every filter below runs here, without going back to the server
       published ? settlementApi.get(published.referenceMonth) : Promise.resolve(null),
       open ? billingPeriodsApi.get(open.referenceMonth) : Promise.resolve(null),
     ])
@@ -47,91 +63,233 @@ function onOpened(period: BillingPeriod) {
   router.push({ name: 'closing', params: { month: period.referenceMonth } })
 }
 
-// Only months with calculated values (published or closed) go into the charts
-const history = computed(() => dashboard.value?.months.filter((m) => m.status !== 'Open') ?? [])
-const latestClosed = computed(() => history.value[history.value.length - 1])
-const previousClosed = computed(() => history.value[history.value.length - 2])
+// ---------- filters: period and category (remembered in this browser) ----------
 
-const categories = computed(() => {
-  const present = new Set(history.value.flatMap((m) => m.byCategory.map((c) => c.category)))
-  return (Object.keys(categoryLabels) as ExpenseCategory[]).filter((c) => present.has(c))
+/** Only months with calculated values (published or closed) are analysed. */
+const history = computed(() => dashboard.value?.months.filter((m) => m.status !== 'Open') ?? [])
+
+const storageKey = 'repfinance.dashboard'
+function remembered(): { choice: PeriodChoice; category: ExpenseCategory | null } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    if (saved?.choice?.kind) return saved
+  } catch {
+    /* storage unavailable: defaults */
+  }
+  return { choice: { kind: '12m' }, category: null }
+}
+
+const initial = remembered()
+const periodKind = ref<PeriodKind>(initial.choice.kind)
+const customFrom = ref<string | undefined>(initial.choice.from)
+const customTo = ref<string | undefined>(initial.choice.to)
+const category = ref<ExpenseCategory | null>(initial.category)
+
+watch([periodKind, customFrom, customTo, category], () => {
+  try {
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({ choice: { kind: periodKind.value, from: customFrom.value, to: customTo.value }, category: category.value }),
+    )
+  } catch {
+    /* not remembered, no harm */
+  }
 })
 
-const totalsChart = computed(() => ({
-  labels: history.value.map((m) => shortMonth(m.referenceMonth)),
-  datasets: categories.value.map((category) => ({
-    label: categoryLabels[category],
-    backgroundColor: categoryColors[category],
-    data: history.value.map((m) => m.byCategory.find((c) => c.category === category)?.amount ?? 0),
-    borderRadius: 2,
-  })),
+const periodOptions: { label: string; value: PeriodKind }[] = [
+  { label: '6 meses', value: '6m' },
+  { label: '12 meses', value: '12m' },
+  { label: 'Este ano', value: 'year' },
+  { label: 'Tudo', value: 'all' },
+  { label: 'Escolher', value: 'custom' },
+]
+
+const monthOptions = computed(() =>
+  [...history.value].reverse().map((m) => ({ label: formatMonth(m.referenceMonth), value: m.referenceMonth })),
+)
+
+const period = computed(() => pickPeriod(history.value, { kind: periodKind.value, from: customFrom.value, to: customTo.value }))
+const periodMonths = computed(() => period.value.months)
+const monthCount = computed(() => periodMonths.value.length)
+const rangeText = computed(() => {
+  const list = periodMonths.value
+  if (!list.length) return 'nenhum mês'
+  const first = list[0]!.referenceMonth
+  const last = list[list.length - 1]!.referenceMonth
+  return first === last ? formatMonth(first) : `${formatMonth(first)} a ${formatMonth(last)}`
+})
+
+function pickCategory(value: ExpenseCategory) {
+  category.value = category.value === value ? null : value
+}
+
+const categoryName = computed(() => (category.value ? categoryLabels[category.value] : ''))
+
+// ---------- numbers of the period ----------
+
+const totalOf = (list: typeof periodMonths.value) => sum(list.map((m) => amountOf(m, category.value)))
+const total = computed(() => totalOf(periodMonths.value))
+const previousTotal = computed(() => (period.value.previous.length ? totalOf(period.value.previous) : null))
+const totalChange = computed(() => change(total.value, previousTotal.value))
+
+const perMonth = computed(() => (monthCount.value ? total.value / monthCount.value : 0))
+
+const peak = computed(() => {
+  let best: { month: string; amount: number } | null = null
+  for (const m of periodMonths.value) {
+    const amount = amountOf(m, category.value)
+    if (!best || amount > best.amount) best = { month: m.referenceMonth, amount }
+  }
+  return best
+})
+
+/** What each resident paid for it, per month lived: total ÷ (residents × months). */
+const residentMonths = computed(() => sum(periodMonths.value.map((m) => m.residentCount)))
+const perResident = computed(() => (residentMonths.value ? total.value / residentMonths.value : 0))
+const previousPerResident = computed(() => {
+  const count = sum(period.value.previous.map((m) => m.residentCount))
+  return count && previousTotal.value !== null ? previousTotal.value / count : null
+})
+const perResidentChange = computed(() => change(perResident.value, previousPerResident.value))
+
+const allExpenses = computed(() => sum(periodMonths.value.map((m) => m.totalExpenses)))
+const shareOfAll = computed(() => (allExpenses.value ? total.value / allExpenses.value : 0))
+
+/** Kitty and fines: rent view collected minus everything spent. */
+const leftover = computed(() => sum(periodMonths.value.map((m) => m.collected - m.totalExpenses)))
+
+const ranking = computed(() => categoryRanking(period.value))
+const biggestShare = computed(() => ranking.value[0]?.share ?? 1)
+
+// ---------- charts ----------
+
+const money = (value: number | string) => formatCurrency(Number(value))
+const moneyTooltip = {
+  callbacks: {
+    label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
+      ctx.parsed.y === null ? '' : `${ctx.dataset.label}: ${money(ctx.parsed.y)}`,
+  },
+}
+
+const evolutionChart = computed(() => {
+  const labels = periodMonths.value.map((m) => shortMonth(m.referenceMonth))
+
+  if (category.value) {
+    const color = categoryColors[category.value]
+    return {
+      labels,
+      datasets: [
+        {
+          type: 'line',
+          label: 'Média do período',
+          data: periodMonths.value.map(() => perMonth.value),
+          borderColor: '#1e2340',
+          borderDash: [6, 4],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
+        },
+        {
+          type: 'bar',
+          label: categoryName.value,
+          data: periodMonths.value.map((m) => amountOf(m, category.value)),
+          backgroundColor: color,
+          borderRadius: 3,
+        },
+      ],
+    }
+  }
+
+  const present = ranking.value.map((r) => r.category)
+  return {
+    labels,
+    datasets: present.map((c) => ({
+      type: 'bar',
+      label: categoryLabels[c],
+      backgroundColor: categoryColors[c],
+      data: periodMonths.value.map((m) => amountOf(m, c)),
+      borderRadius: 2,
+    })),
+  }
+})
+
+const evolutionOptions = computed(() => ({
+  maintainAspectRatio: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: {
+    legend: { display: !category.value, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
+    tooltip: moneyTooltip,
+  },
+  scales: {
+    x: { stacked: !category.value, grid: { display: false } },
+    y: { stacked: !category.value, ticks: { callback: money }, grid: { color: '#eef0f6' } },
+  },
 }))
 
-const averageChart = computed(() => ({
-  labels: history.value.map((m) => shortMonth(m.referenceMonth)),
+const residentChart = computed(() => ({
+  labels: periodMonths.value.map((m) => shortMonth(m.referenceMonth)),
   datasets: [
     {
-      label: 'Média por morador',
-      data: history.value.map((m) => m.averagePerResident),
+      label: category.value ? `${categoryName.value} por morador` : 'Média por morador',
+      data: periodMonths.value.map((m) =>
+        category.value ? (m.residentCount ? amountOf(m, category.value) / m.residentCount : 0) : m.averagePerResident,
+      ),
       borderColor: '#5b2a86',
       backgroundColor: 'rgba(91, 42, 134, 0.08)',
       fill: true,
       tension: 0.25,
-      pointRadius: 3,
+      pointRadius: monthCount.value > 24 ? 0 : 3,
     },
   ],
 }))
 
-const money = (value: number | string) => formatCurrency(Number(value))
+const monthInitials = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const yearShades = ['#c9b3dd', '#9467bd', '#3d1c5a']
 
-const stackedOptions = {
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
-    tooltip: { callbacks: { label: (ctx: { dataset: { label?: string }; parsed: { y: number } }) => `${ctx.dataset.label}: ${money(ctx.parsed.y)}` } },
-  },
-  scales: {
-    x: { stacked: true, grid: { display: false } },
-    y: { stacked: true, ticks: { callback: money }, grid: { color: '#eef0f6' } },
-  },
-}
-
-const lineOptions = {
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: { callbacks: { label: (ctx: { parsed: { y: number } }) => money(ctx.parsed.y) } },
-  },
-  scales: {
-    x: { grid: { display: false } },
-    y: { ticks: { callback: money }, grid: { color: '#eef0f6' } },
-  },
-}
-
-/** Latest month by category, with the change from the month before (honest comparison: same category, previous month). */
-const breakdown = computed(() => {
-  const current = latestClosed.value
-  if (!current) return []
-  return [...current.byCategory]
-    .sort((a, b) => b.amount - a.amount)
-    .map((c) => {
-      const before = previousClosed.value?.byCategory.find((p) => p.category === c.category)?.amount
-      return {
-        category: c.category,
-        label: categoryLabels[c.category],
-        amount: c.amount,
-        share: current.totalExpenses ? c.amount / current.totalExpenses : 0,
-        change: before === undefined ? null : c.amount - before,
-      }
-    })
+const yearChart = computed(() => {
+  const years = byYear(history.value, category.value)
+  return {
+    labels: monthInitials,
+    datasets: years.map(([year, values], index) => ({
+      label: year,
+      data: values,
+      borderColor: yearShades[yearShades.length - years.length + index] ?? '#5b2a86',
+      backgroundColor: 'transparent',
+      borderWidth: index === years.length - 1 ? 2.5 : 1.5,
+      tension: 0.25,
+      pointRadius: 2,
+      spanGaps: false,
+    })),
+  }
 })
+
+const lineOptions = (legend: boolean) => ({
+  maintainAspectRatio: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: { legend: { display: legend, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } }, tooltip: moneyTooltip },
+  scales: { x: { grid: { display: false } }, y: { ticks: { callback: money }, grid: { color: '#eef0f6' } } },
+})
+
+// ---------- expenses of the period ----------
+
+const lineFilters = useTableFilters('_month', 'description', '_category', '_payer', '_amount')
+const lineRows = computed(() =>
+  expensesOf(dashboard.value?.expenses ?? [], period.value, category.value).map((e, index) => ({
+    ...e,
+    key: `${e.referenceMonth}-${index}`,
+    _month: formatMonth(e.referenceMonth),
+    _category: categoryLabels[e.category],
+    _payer: e.paidByResidentName ?? 'Conta da rep',
+    _amount: formatCurrency(e.amount),
+  })),
+)
 </script>
 
 <template>
   <header class="page-header">
     <div>
       <h1>Painel</h1>
-      <p>Onde a rep está no ciclo do mês e como as contas vêm mudando.</p>
+      <p>Onde a rep está no ciclo do mês e para onde vai o dinheiro.</p>
     </div>
   </header>
 
@@ -148,63 +306,184 @@ const breakdown = computed(() => {
     <CycleHero :awaiting="awaiting" :gathering="gathering" :next-to-open="nextToOpen" @open="openDialog = true" />
 
     <template v-if="history.length">
-      <section class="panel">
-        <div class="panel-header">
+      <!-- Filters: everything below follows them -->
+      <section class="panel filters" aria-label="Filtros da análise">
+        <div class="filters-row">
           <div>
-            <h2>Contas por mês</h2>
-            <p>Total de cada mês publicado, separado por categoria.</p>
+            <h2>{{ category ? categoryName : 'Gastos da rep' }}</h2>
+            <p class="muted">{{ rangeText }}, {{ monthCount }} {{ monthCount === 1 ? 'mês' : 'meses' }} fechados</p>
+          </div>
+          <div class="filters-controls">
+            <SelectButton
+              v-model="periodKind"
+              :options="periodOptions"
+              option-label="label"
+              option-value="value"
+              :allow-empty="false"
+              aria-label="Período"
+            />
+            <div v-if="periodKind === 'custom'" class="custom-range">
+              <Select v-model="customFrom" :options="monthOptions" option-label="label" option-value="value" placeholder="De" aria-label="De" />
+              <Select v-model="customTo" :options="monthOptions" option-label="label" option-value="value" placeholder="Até" aria-label="Até" />
+            </div>
           </div>
         </div>
-        <div class="chart-tall">
-          <Chart type="bar" :data="totalsChart" :options="stackedOptions" />
+        <div v-if="category" class="category-filter">
+          <span class="swatch" :style="{ background: categoryColors[category] }" aria-hidden="true" />
+          Mostrando só <strong>{{ categoryName }}</strong>
+          <Button label="Ver todas as categorias" icon="pi pi-times" size="small" text @click="category = null" />
         </div>
+
+        <dl class="kpis">
+          <div>
+            <dt>{{ category ? `Total de ${categoryName}` : 'Gasto no período' }}</dt>
+            <dd>{{ formatCurrency(total) }}</dd>
+            <small v-if="totalChange !== null" :class="totalChange > 0 ? 'is-owing' : 'is-paid'">
+              {{ formatChange(totalChange) }} em relação a {{ period.comparisonLabel }}
+            </small>
+          </div>
+          <div>
+            <dt>Por mês</dt>
+            <dd>{{ formatCurrency(perMonth) }}</dd>
+            <small v-if="peak" class="muted">maior em {{ shortMonth(peak.month) }}: {{ formatCurrency(peak.amount) }}</small>
+          </div>
+          <div>
+            <dt>Por morador, por mês</dt>
+            <dd>{{ formatCurrency(perResident) }}</dd>
+            <small v-if="perResidentChange !== null" :class="perResidentChange > 0 ? 'is-owing' : 'is-paid'">
+              {{ formatChange(perResidentChange) }} em relação a {{ period.comparisonLabel }}
+            </small>
+          </div>
+          <div v-if="category">
+            <dt>Parte do gasto total</dt>
+            <dd>{{ Math.round(shareOfAll * 100) }}%</dd>
+            <small class="muted">de {{ formatCurrency(allExpenses) }} no período</small>
+          </div>
+          <div v-else>
+            <dt>Sobra</dt>
+            <dd :class="leftover >= 0 ? 'is-paid' : 'is-owing'">{{ formatCurrency(leftover) }}</dd>
+            <small class="muted">caixinha e multas, arrecadado menos gasto</small>
+          </div>
+        </dl>
       </section>
+
+      <div class="analysis">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Mês a mês</h2>
+              <p v-if="category">A linha tracejada é a média do período.</p>
+              <p v-else>Cada cor é uma categoria. Clique numa categoria ao lado para ver só ela.</p>
+            </div>
+          </div>
+          <div class="chart-tall">
+            <Chart type="bar" :data="evolutionChart" :options="evolutionOptions" />
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Para onde vai o dinheiro</h2>
+              <p>Clique para filtrar o painel inteiro.</p>
+            </div>
+          </div>
+          <ul class="ranking">
+            <li v-for="item in ranking" :key="item.category">
+              <button
+                type="button"
+                class="ranking-item"
+                :class="{ 'is-selected': category === item.category, 'is-dimmed': category && category !== item.category }"
+                :aria-pressed="category === item.category"
+                @click="pickCategory(item.category)"
+              >
+                <span class="ranking-top">
+                  <span class="ranking-name">{{ categoryLabels[item.category] }}</span>
+                  <span class="money">{{ formatCurrency(item.amount) }}</span>
+                </span>
+                <span class="ranking-bar" aria-hidden="true">
+                  <span :style="{ width: `${(item.share / biggestShare) * 100}%`, background: categoryColors[item.category] }" />
+                </span>
+                <span class="ranking-meta muted">
+                  {{ Math.round(item.share * 100) }}% do total, {{ formatCurrency(item.perMonth) }}/mês
+                  <span v-if="item.change !== null" :class="item.change > 0 ? 'is-owing' : 'is-paid'">, {{ formatChange(item.change) }}</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </section>
+      </div>
 
       <div class="grid-2">
         <section class="panel">
           <div class="panel-header">
             <div>
-              <h2>Média por morador</h2>
-              <p>Valor médio que cada um pagou no mês.</p>
+              <h2>{{ category ? `${categoryName} por morador` : 'Média por morador' }}</h2>
+              <p>{{ category ? 'Quanto cada morador pagou por isso no mês.' : 'Valor médio que cada um pagou no mês.' }}</p>
             </div>
           </div>
           <div class="chart">
-            <Chart type="line" :data="averageChart" :options="lineOptions" />
+            <Chart type="line" :data="residentChart" :options="lineOptions(false)" />
           </div>
         </section>
 
-        <section v-if="latestClosed" class="panel">
+        <section class="panel">
           <div class="panel-header">
             <div>
-              <h2>{{ formatMonth(latestClosed.referenceMonth) }} por categoria</h2>
-              <p v-if="previousClosed">Diferença em relação a {{ formatMonth(previousClosed.referenceMonth) }}.</p>
+              <h2>Ano contra ano</h2>
+              <p>Os mesmos meses em anos diferentes, para ver a época do ano (luz no inverno, água no verão).</p>
             </div>
           </div>
-          <DataTable :value="breakdown" data-key="category" size="small">
-            <Column header="Categoria">
-              <template #body="{ data }">
-                <span class="swatch" :style="{ background: categoryColors[data.category as ExpenseCategory] }" aria-hidden="true" />
-                {{ data.label }}
-              </template>
-            </Column>
-            <Column header="Valor" class="col-money">
-              <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
-            </Column>
-            <Column header="Parte" class="col-money">
-              <template #body="{ data }">{{ Math.round(data.share * 100) }}%</template>
-            </Column>
-            <Column v-if="previousClosed" header="Mudou" class="col-money">
-              <template #body="{ data }">
-                <span v-if="data.change === null" class="muted">novo</span>
-                <span v-else-if="data.change === 0" class="muted">igual</span>
-                <span v-else :class="data.change > 0 ? 'is-owing' : 'is-paid'">
-                  {{ data.change > 0 ? '+' : '−' }} {{ formatCurrency(Math.abs(data.change)) }}
-                </span>
-              </template>
-            </Column>
-          </DataTable>
+          <div class="chart">
+            <Chart type="line" :data="yearChart" :options="lineOptions(true)" />
+          </div>
         </section>
       </div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Lançamentos</h2>
+            <p>
+              {{ lineRows.length }} lançamento(s){{ category ? ` de ${categoryName}` : '' }} no período. Meses importados da
+              planilha têm uma linha por categoria.
+            </p>
+          </div>
+        </div>
+        <DataTable
+          :value="lineRows"
+          data-key="key"
+          size="small"
+          paginator
+          :rows="10"
+          v-model:filters="lineFilters"
+          filter-display="row"
+        >
+          <template #empty>Nada neste período.</template>
+          <Column field="description" header="Descrição" filter-field="description" :show-filter-menu="false">
+            <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+          </Column>
+          <Column header="Mês" filter-field="_month" :show-filter-menu="false">
+            <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+            <template #body="{ data }">{{ data._month }}</template>
+          </Column>
+          <Column header="Categoria" filter-field="_category" :show-filter-menu="false">
+            <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+            <template #body="{ data }">
+              <span class="swatch" :style="{ background: categoryColors[data.category as ExpenseCategory] }" aria-hidden="true" />
+              {{ data._category }}
+            </template>
+          </Column>
+          <Column header="Quem pagou" filter-field="_payer" :show-filter-menu="false">
+            <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+            <template #body="{ data }">{{ data._payer }}</template>
+          </Column>
+          <Column header="Valor" class="col-money" filter-field="_amount" :show-filter-menu="false">
+            <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+            <template #body="{ data }">{{ data._amount }}</template>
+          </Column>
+        </DataTable>
+      </section>
     </template>
 
     <section v-else class="panel empty">
@@ -217,12 +496,171 @@ const breakdown = computed(() => {
 </template>
 
 <style scoped>
+.filters {
+  margin-bottom: 1.25rem;
+}
+
+.filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.filters-row p {
+  margin-top: 0.25rem;
+  font-size: 0.93rem;
+}
+
+.filters-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.custom-range {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.category-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--jabuticaba-soft);
+  width: fit-content;
+}
+
+/* The key numbers: one strip, separated by hairlines, the value in the display face */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 1.25rem 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.kpis > div {
+  padding: 1rem 1.25rem 0.25rem;
+  border-left: 1px solid var(--line);
+}
+
+.kpis > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.kpis dt {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.kpis dd {
+  margin: 0.15rem 0 0.2rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpis small {
+  display: block;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.analysis {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.analysis > .panel + .panel {
+  margin-top: 0;
+}
+
+.grid-2 {
+  margin-bottom: 1.25rem;
+}
+
 .chart-tall {
-  height: 320px;
+  height: 340px;
 }
 
 .chart {
   height: 260px;
+}
+
+/* Ranking: a bar in the category colour, scaled to the biggest one */
+.ranking {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.ranking-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0.55rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ranking-item:hover {
+  background: var(--paper);
+}
+
+.ranking-item.is-selected {
+  background: var(--jabuticaba-soft);
+  box-shadow: inset 3px 0 0 var(--jabuticaba);
+}
+
+.ranking-item.is-dimmed {
+  opacity: 0.55;
+}
+
+.ranking-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.ranking-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.ranking-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.ranking-meta {
+  font-size: 0.82rem;
 }
 
 .swatch {
@@ -232,5 +670,55 @@ const breakdown = computed(() => {
   border-radius: 3px;
   margin-right: 0.4rem;
   vertical-align: baseline;
+}
+
+@media (max-width: 1100px) {
+  .analysis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ranking {
+    max-height: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpis > div:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .filters-controls {
+    align-items: stretch;
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .kpis dd {
+    font-size: 1.25rem;
+  }
+
+  .kpis > div {
+    padding: 0.75rem 0.75rem 0.25rem;
+  }
+
+  .filters-controls :deep(.p-selectbutton) {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .custom-range > * {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .chart-tall {
+    height: 300px;
+  }
 }
 </style>

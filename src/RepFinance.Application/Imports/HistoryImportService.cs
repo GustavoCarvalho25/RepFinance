@@ -424,7 +424,7 @@ public sealed class HistoryImportService(
         (["GAS"], ExpenseCategory.Gas),
         (["FAXINA", "DIARISTA", "LIMPEZA"], ExpenseCategory.Housekeeping),
         (["GUARDA", "SEGURANCA"], ExpenseCategory.Security),
-        (["RACAO", "VETERINARI", "PET"], ExpenseCategory.Pet),
+        (["RACAO", "VETERINARI", "PET", "CACHORR", "BANHO E TOSA"], ExpenseCategory.Pet),
         (["GAMEPASS", "NETFLIX", "SPOTIFY", "ASSINATURA", "STREAMING"], ExpenseCategory.Subscription),
         (["COMPRA", "MERCADO", "FEIRA", "PADARIA"], ExpenseCategory.Groceries),
         (["CONSERTO", "MANUTENCAO", "LAMPADA", "RESISTENCIA", "DISJUNTOR", "CADEADO", "VIDRACEIRO", "ENCANADOR", "TORNEIRA", "CABO"], ExpenseCategory.Maintenance),

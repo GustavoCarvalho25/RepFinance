@@ -205,6 +205,8 @@ export interface MonthSummary {
   totalDue: number
   averagePerResident: number
   byCategory: CategoryAmount[]
+  /** Rent view: what residents pay plus what they advanced paying house bills. */
+  collected: number
 }
 
 export interface ResidentHistory {
@@ -216,6 +218,25 @@ export interface ResidentHistory {
 export interface Dashboard {
   months: MonthSummary[]
   residents: ResidentHistory[]
+  expenses: DashboardExpense[]
+}
+
+export interface DashboardExpense {
+  referenceMonth: string
+  description: string
+  category: ExpenseCategory
+  amount: number
+  paidByResidentName: string | null
+}
+
+/** A distinct expense (description + category) across the whole history. */
+export interface ExpenseDescription {
+  description: string
+  category: ExpenseCategory
+  count: number
+  total: number
+  firstMonth: string
+  lastMonth: string
 }
 
 export interface ResidentStayMonth {

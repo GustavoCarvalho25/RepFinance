@@ -75,6 +75,13 @@ public sealed class Expense : Entity
         PaidByResidentId = paidByResidentId;
     }
 
+    /// <summary>Only the category: the amount and who paid stay as they were, so this is safe in any month.</summary>
+    internal void Recategorize(ExpenseCategory category)
+    {
+        Guard.Against.EnumOutOfRange(category, nameof(category));
+        Category = category;
+    }
+
     internal void MarkAsPaid(DateOnly paidOn, string? paymentReference, bool paidFromPersonalAccount)
     {
         PaidOn = paidOn;
