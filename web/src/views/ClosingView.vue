@@ -339,7 +339,7 @@ function deleteMonth() {
   if (!p) return
   confirm.require({
     header: `Excluir ${formatMonth(p.referenceMonth)}`,
-    message: 'O mês aberto e tudo que foi lançado nele (despesas, moradores do mês, multas) serão apagados. Não dá para desfazer.',
+    message: 'O mês some de todas as telas da casa (fechamento, conferência, painel, histórico). Nada é apagado de verdade: o admin da plataforma consegue recuperar.',
     acceptProps: { label: 'Excluir mês', severity: 'danger' },
     rejectProps: { label: 'Cancelar', text: true },
     accept: async () => {
@@ -420,7 +420,7 @@ const adjustmentRows = computed(() =>
       <div class="actions">
         <MonthSwitcher :months="months" :model-value="period.referenceMonth" @update:model-value="switchMonth" />
         <Button label="Exportar" icon="pi pi-file-excel" severity="secondary" text @click="exportDialog = true" />
-        <Button v-if="isOpen" label="Excluir mês" icon="pi pi-trash" severity="danger" text @click="deleteMonth" />
+        <Button label="Excluir mês" icon="pi pi-trash" severity="danger" text @click="deleteMonth" />
         <Button label="Abrir mês" icon="pi pi-plus" severity="secondary" outlined @click="openDialog = true" />
       </div>
     </header>

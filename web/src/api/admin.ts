@@ -35,6 +35,17 @@ export interface AdminHouse {
   latestMonth: string | null
 }
 
+export interface AdminMonth {
+  id: string
+  referenceMonth: string
+  status: 'Open' | 'Published' | 'Closed'
+  residentCount: number
+  totalExpenses: number
+  /** set when a treasurer deleted it */
+  deletedAt: string | null
+  deletedBy: string | null
+}
+
 export interface AdminOverview {
   houses: number
   users: number
@@ -61,6 +72,15 @@ export const adminApi = {
   },
   async houses() {
     return (await http.get<AdminHouse[]>('/api/admin/houses')).data
+  },
+  async months(houseId: string) {
+    return (await http.get<AdminMonth[]>(`/api/admin/houses/${houseId}/months`)).data
+  },
+  async restoreMonth(houseId: string, monthId: string) {
+    return (await http.post<AdminMonth[]>(`/api/admin/houses/${houseId}/months/${monthId}/restore`)).data
+  },
+  async eraseMonth(houseId: string, monthId: string) {
+    return (await http.delete<AdminMonth[]>(`/api/admin/houses/${houseId}/months/${monthId}`)).data
   },
   async addMember(houseId: string, email: string, role: HouseRole) {
     return (await http.post<AdminHouse>(`/api/admin/houses/${houseId}/members`, { email, role })).data

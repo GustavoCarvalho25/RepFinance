@@ -4,12 +4,51 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import { useAction } from '../../composables/useAction'
+import { useConfirm } from 'primevue/useconfirm'
+import { useRouter } from 'vue-router'
+import Tag from 'primevue/tag'
+import { membersApi, type HouseMember } from '../../api/portal'
 import { useSession } from '../../stores/session'
 import { applyBranding, colorPresets, contrastWithWhite, defaultColors, isHexColor } from '../../utils/branding'
 
 /** The house itself: its name and its colours (the treasurer chooses; the screens follow). */
 const session = useSession()
 const { busy, run } = useAction()
+const confirm = useConfirm()
+const router = useRouter()
+
+// ---------- people with access: passing the treasurer role on ----------
+
+const members = ref<HouseMember[]>([])
+run(membersApi.list).then((list) => (members.value = list ?? []))
+
+const treasurers = computed(() => members.value.filter((m) => m.role === 'Treasurer').length)
+const roleLabels = { Treasurer: 'Financeiro', Resident: 'Morador', Guest: 'Aguardando vínculo' } as const
+
+async function makeTreasurer(member: HouseMember) {
+  members.value = (await run(() => membersApi.setTreasurer(member.userId, true), `${member.name} agora é financeiro`)) ?? members.value
+}
+
+function stepDown(member: HouseMember) {
+  const isMe = member.userId === session.me?.id
+  confirm.require({
+    header: isMe ? 'Deixar a função de financeiro' : `Tirar ${member.name} da função de financeiro`,
+    message: isMe
+      ? 'Você deixa de ver o fechamento, a conferência e as configurações desta casa. Se estiver ligado a um morador, continua com a página "Minha conta".'
+      : `${member.name} deixa de ver as telas de financeiro desta casa.`,
+    acceptProps: { label: isMe ? 'Deixar a função' : 'Tirar da função', severity: 'danger' },
+    rejectProps: { label: 'Cancelar', text: true },
+    accept: async () => {
+      const updated = await run(() => membersApi.setTreasurer(member.userId, false), isMe ? 'Você não é mais financeiro' : `${member.name} não é mais financeiro`)
+      if (!updated) return
+      members.value = updated
+      if (isMe) {
+        await session.load()
+        router.replace({ name: 'home' })
+      }
+    },
+  })
+}
 
 const name = ref(session.house?.name ?? '')
 watch(() => session.house?.name, (value) => (name.value = value ?? ''))
@@ -70,6 +109,34 @@ async function saveColors() {
         <Button type="submit" label="Salvar nome" :loading="busy" :disabled="!name.trim() || name.trim() === session.house?.name" />
       </div>
     </form>
+
+    <section class="block">
+      <h3>Pessoas com acesso</h3>
+      <p class="muted">
+        Financeiros veem e mexem em tudo da casa. Você pode passar a função para outra pessoa e depois deixá-la: a casa sempre precisa
+        de pelo menos um financeiro.
+      </p>
+      <ul class="people">
+        <li v-for="m in members" :key="m.userId">
+          <span class="person">
+            <strong>{{ m.name }}{{ m.userId === session.me?.id ? ' (você)' : '' }}</strong>
+            <small class="muted">{{ m.email }}{{ m.residentName ? `, morador ${m.residentName}` : '' }}</small>
+          </span>
+          <Tag :value="roleLabels[m.role]" :severity="m.role === 'Treasurer' ? 'contrast' : 'secondary'" />
+          <Button v-if="m.role !== 'Treasurer'" label="Tornar financeiro" size="small" text @click="makeTreasurer(m)" />
+          <Button
+            v-else
+            :label="m.userId === session.me?.id ? 'Deixar a função' : 'Tirar da função'"
+            size="small"
+            text
+            severity="danger"
+            :disabled="treasurers < 2"
+            v-tooltip.top="treasurers < 2 ? 'Torne outra pessoa financeira antes' : undefined"
+            @click="stepDown(m)"
+          />
+        </li>
+      </ul>
+    </section>
 
     <form class="form-grid block" @submit.prevent="saveColors">
       <div>
@@ -132,6 +199,29 @@ async function saveColors() {
 
 .block h3 {
   margin-bottom: 0.25rem;
+}
+
+.people {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.people li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.person {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .presets {

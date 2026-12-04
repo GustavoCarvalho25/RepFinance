@@ -62,6 +62,10 @@ export const membersApi = {
   async list() {
     return (await http.get<HouseMember[]>('/api/members')).data
   },
+  /** Hands the treasurer role to someone, or takes it (a house keeps at least one treasurer). */
+  async setTreasurer(userId: string, isTreasurer: boolean) {
+    return (await http.put<HouseMember[]>(`/api/members/${userId}/treasurer`, { isTreasurer })).data
+  },
   async link(residentId: string, userId: string | null) {
     return (await http.put<{ id: string; hasAccess: boolean }>(`/api/residents/${residentId}/account`, { userId })).data
   },
