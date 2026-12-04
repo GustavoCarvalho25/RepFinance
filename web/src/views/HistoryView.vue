@@ -100,7 +100,7 @@ const gridFilters = useTableFilters('name')
     </TabList>
     <TabPanels>
       <TabPanel value="months">
-        <DataTable :value="monthRows" data-key="id" size="small" :loading="!loaded" row-hover @row-click="(e) = v-model:filters="monthFilters" filter-display="row"> goTo(e.data as BillingPeriodSummary)">
+        <DataTable :value="monthRows" data-key="id" size="small" :loading="!loaded" row-hover v-model:filters="monthFilters" filter-display="row" @row-click="(e) => goTo(e.data as BillingPeriodSummary)">
           <template #empty>Nenhum mês registrado.</template>
           <Column header="Mês" filter-field="_month" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>

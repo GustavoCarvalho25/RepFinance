@@ -128,7 +128,7 @@ const hasUndetailed = computed(() => (cashFlow.value?.months ?? []).some((m) => 
           <p>Clique num mês para ver cada lançamento.</p>
         </div>
       </div>
-      <DataTable :value="monthRows" data-key="referenceMonth" size="small" row-hover class="clickable" @row-click="(e) = v-model:filters="monthFilters" filter-display="row"> openMonth(e.data as CashFlowMonth)">
+      <DataTable :value="monthRows" data-key="referenceMonth" size="small" row-hover class="clickable" v-model:filters="monthFilters" filter-display="row" @row-click="(e) => openMonth(e.data as CashFlowMonth)">
         <Column header="Mês" filter-field="_month" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }"><strong>{{ formatMonth(data.referenceMonth) }}</strong></template>
