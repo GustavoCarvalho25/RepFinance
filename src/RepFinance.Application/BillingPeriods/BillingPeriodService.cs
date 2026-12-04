@@ -17,7 +17,9 @@ public sealed class BillingPeriodService(
     IResidentRepository residents,
     IRoomRepository rooms,
     IRecurringExpenseRepository recurringExpenses,
+    IResidentPurchaseRepository purchases,
     IUnitOfWork unitOfWork,
+    ICurrentUser currentUser,
     TimeProvider timeProvider)
 {
     public async Task<IReadOnlyList<BillingPeriodSummaryDto>> ListAsync(CancellationToken cancellationToken = default) =>
@@ -53,6 +55,9 @@ public sealed class BillingPeriodService(
             }
         }
 
+        // Purchases residents sent after the previous month was published come in now
+        await Purchases.ResidentPurchaseService.IncludePendingAsync(purchases, period, cancellationToken);
+
         billingPeriods.Add(period);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -87,6 +92,7 @@ public sealed class BillingPeriodService(
             ?? throw new NotFoundException($"Room {request.RoomId} was not found.");
 
         period.AssignResident(resident, room);
+        await Purchases.ResidentPurchaseService.IncludePendingAsync(purchases, period, cancellationToken);
         return await SaveAsync(period, cancellationToken);
     }
 
@@ -151,8 +157,17 @@ public sealed class BillingPeriodService(
         period.AddExpense(request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId, source, request.ExternalReference);
     }
 
-    public Task<BillingPeriodDto> RemoveExpenseAsync(string month, Guid expenseId, CancellationToken cancellationToken = default) =>
-        ChangeAsync(month, period => period.RemoveExpense(expenseId), cancellationToken);
+    public async Task<BillingPeriodDto> RemoveExpenseAsync(string month, Guid expenseId, CancellationToken cancellationToken = default)
+    {
+        var period = await FindAsync(month, cancellationToken);
+        period.RemoveExpense(expenseId);
+
+        // A purchase sent by a resident follows its expense (kept as removed, never deleted)
+        if (await purchases.FindByExpenseAsync(expenseId, cancellationToken) is { } purchase)
+            purchase.ExpenseWasRemoved(currentUser.UserId ?? Guid.Empty, timeProvider.GetUtcNow());
+
+        return await SaveAsync(period, cancellationToken);
+    }
 
     public Task<BillingPeriodDto> AddAdjustmentAsync(string month, AddAdjustmentRequest request, CancellationToken cancellationToken = default) =>
         ChangeAsync(

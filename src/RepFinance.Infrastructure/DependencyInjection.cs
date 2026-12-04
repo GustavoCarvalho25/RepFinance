@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IRecurringExpenseRepository, RecurringExpenseRepository>();
         services.AddScoped<IImportRuleRepository, ImportRuleRepository>();
         services.AddScoped<IHouseRepository, HouseRepository>();
+        services.AddScoped<IResidentPurchaseRepository, ResidentPurchaseRepository>();
 
         // Accounts: ASP.NET Core Identity stored in this same database (hashing, lockout, security stamps).
         // The sign-in cookie itself is configured by the API.

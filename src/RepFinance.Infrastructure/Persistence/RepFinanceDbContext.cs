@@ -26,7 +26,7 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
 
     /// <summary>The aggregates that belong to a house (their child tables follow them).</summary>
     internal static readonly Type[] HouseOwnedTypes =
-        [typeof(Resident), typeof(Room), typeof(BillingPeriod), typeof(RecurringExpense), typeof(ImportRule)];
+        [typeof(Resident), typeof(Room), typeof(BillingPeriod), typeof(RecurringExpense), typeof(ImportRule), typeof(ResidentPurchase)];
 
     public DbSet<House> Houses => Set<House>();
     public DbSet<Resident> Residents => Set<Resident>();
@@ -34,6 +34,10 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
     public DbSet<BillingPeriod> BillingPeriods => Set<BillingPeriod>();
     public DbSet<RecurringExpense> RecurringExpenses => Set<RecurringExpense>();
     public DbSet<ImportRule> ImportRules => Set<ImportRule>();
+    public DbSet<ResidentPurchase> ResidentPurchases => Set<ResidentPurchase>();
+
+    /// <summary>Not filtered by house: an invite is opened by someone who is not in the house yet.</summary>
+    public DbSet<HouseInvite> HouseInvites => Set<HouseInvite>();
 
     /// <summary>Read by the query filters every time a query runs (EF turns it into a SQL parameter).</summary>
     private Guid CurrentHouseId => currentHouse?.HouseId ?? Guid.Empty;
@@ -64,6 +68,7 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
         modelBuilder.Entity<BillingPeriod>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
         modelBuilder.Entity<RecurringExpense>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
         modelBuilder.Entity<ImportRule>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
+        modelBuilder.Entity<ResidentPurchase>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
 
     }
 

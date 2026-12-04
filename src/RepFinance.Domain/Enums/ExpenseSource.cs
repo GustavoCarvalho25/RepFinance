@@ -10,5 +10,8 @@ public enum ExpenseSource
     Recurring = 2,
 
     /// <summary>Imported from the bank statement (Itaú PDF or OFX).</summary>
-    BankStatement = 3
+    BankStatement = 3,
+
+    /// <summary>Sent by the resident who paid it, in the resident portal (an advance of their rent).</summary>
+    Resident = 4
 }
