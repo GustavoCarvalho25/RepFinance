@@ -71,6 +71,10 @@ internal static class BillingPeriodEndpoints
                 TypedResults.Ok(await service.RemoveAdjustmentAsync(month, adjustmentId, ct)))
             .WithSummary("Removes a fine or discount");
 
+        group.MapPut("/{month}/settings", async (string month, UpdateSettingsRequest request, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.UpdateSettingsAsync(month, request, ct)))
+            .WithSummary("Changes the split rules of an open month (shared area % and kitty)");
+
         // Closing the month
         group.MapGet("/{month}/preview", async (string month, BillingPeriodService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.PreviewAsync(month, ct)))

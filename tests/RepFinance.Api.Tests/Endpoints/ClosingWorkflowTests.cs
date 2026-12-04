@@ -165,6 +165,19 @@ public class ClosingWorkflowTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Fact]
+    public async Task ChangingTheSplitRules_ShouldApplyToTheMonth()
+    {
+        await PostAsync<object>("/api/billing-periods", new { referenceMonth = "2026-12" });
+
+        var response = await Client.PutAsJsonAsync("/api/billing-periods/2026-12/settings", new { sharedAreaPercent = 40m, kittyPerResident = 15m }, Json);
+        await EnsureOk(response);
+        var period = (await response.Content.ReadFromJsonAsync<BillingPeriodDto>(Json))!;
+
+        period.SharedAreaPercent.Should().Be(40m);
+        period.KittyPerResident.Should().Be(15m);
+    }
+
+    [Fact]
     public async Task UploadingAnUnsupportedFile_ShouldReturn400()
     {
         var response = await Client.PostAsync("/api/bank-statements", FileContent("planilha.xlsx", "not a statement"));

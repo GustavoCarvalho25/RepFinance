@@ -1,26 +1,23 @@
 import { ref } from 'vue'
+import { useToast } from 'primevue/usetoast'
 import { errorMessage } from '../api/http'
-import { useNotifications } from '../stores/notifications'
 
 /**
  * Wraps an API call with a "busy" flag (to disable buttons) and turns errors into toasts.
  * Returns undefined when the call failed, so callers just check the result.
- *
- * Difference from useFetch in RefactorScore: the API functions are typed and return data directly;
- * this composable only adds loading + error handling around them.
  */
 export function useAction() {
   const busy = ref(false)
-  const notifications = useNotifications()
+  const toast = useToast()
 
   async function run<T>(action: () => Promise<T>, successMessage?: string): Promise<T | undefined> {
     busy.value = true
     try {
       const result = await action()
-      if (successMessage) notifications.success(successMessage)
+      if (successMessage) toast.add({ severity: 'success', summary: successMessage, life: 3000 })
       return result
     } catch (error) {
-      notifications.error(errorMessage(error))
+      toast.add({ severity: 'error', summary: 'Não deu certo', detail: errorMessage(error), life: 8000 })
       return undefined
     } finally {
       busy.value = false

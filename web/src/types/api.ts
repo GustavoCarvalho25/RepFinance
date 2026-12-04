@@ -1,27 +1,25 @@
-// Mirrors the DTOs of RepFinance.Application. Keep both sides in sync when the API changes.
-
-export type BillingPeriodStatus = 'Open' | 'Published' | 'Closed'
+// Mirrors the .NET DTOs (camelCase JSON, enums as strings).
 
 export type ExpenseCategory =
-  | 'Rent'
-  | 'Internet'
-  | 'Electricity'
-  | 'Water'
-  | 'Housekeeping'
-  | 'Security'
-  | 'Pet'
-  | 'Groceries'
-  | 'Subscription'
-  | 'Gas'
-  | 'Maintenance'
-  | 'Other'
+  | 'Rent' | 'Internet' | 'Electricity' | 'Water' | 'Housekeeping' | 'Security'
+  | 'Pet' | 'Groceries' | 'Subscription' | 'Gas' | 'Maintenance' | 'Other'
 
+export type BillingPeriodStatus = 'Open' | 'Published' | 'Closed'
 export type AdjustmentType = 'Fine' | 'Discount'
+export type ExpenseSource = 'Manual' | 'Recurring' | 'BankStatement'
+export type Direction = 'Debit' | 'Credit' | 'Yield'
+
+export interface ProblemDetails {
+  title?: string
+  detail?: string
+  status?: number
+}
 
 export interface Resident {
   id: string
   name: string
   isActive: boolean
+  statementName: string | null
 }
 
 export interface Room {
@@ -29,6 +27,22 @@ export interface Room {
   name: string
   score: number
   capacity: number
+}
+
+export interface RecurringExpense {
+  id: string
+  description: string
+  category: ExpenseCategory
+  defaultAmount: number | null
+  isActive: boolean
+}
+
+export interface ImportRule {
+  id: string
+  pattern: string
+  category: ExpenseCategory
+  description: string | null
+  ignore: boolean
 }
 
 export interface BillingPeriodSummary {
@@ -55,6 +69,17 @@ export interface Expense {
   amount: number
   paidByResidentId: string | null
   paidByResidentName: string | null
+  source: ExpenseSource
+  externalReference: string | null
+  recurringExpenseId: string | null
+  paidOn: string | null
+  paidFromPersonalAccount: boolean
+}
+
+export interface PendingExpense {
+  recurringExpenseId: string
+  description: string
+  category: ExpenseCategory
 }
 
 export interface Adjustment {
@@ -93,15 +118,102 @@ export interface BillingPeriod {
   totalExpenses: number
   occupancies: Occupancy[]
   expenses: Expense[]
+  pendingExpenses: PendingExpense[]
   adjustments: Adjustment[]
   statementsArePreview: boolean
   statements: Statement[]
   totalDue: number
+  isSettled: boolean
 }
 
-/** RFC 9457 error body returned by the API. */
-export interface ProblemDetails {
-  status?: number
-  title?: string
-  detail?: string
+export interface BankStatementLine {
+  reference: string
+  date: string
+  type: string
+  description: string
+  amount: number
+  direction: Direction
+  suggestedCategory: ExpenseCategory | null
+  suggestedDescription: string
+  alreadyImported: boolean
+  ignored: boolean
+}
+
+export interface BankStatement {
+  format: string
+  lines: BankStatementLine[]
+}
+
+export interface StatementMatch {
+  reference: string
+  date: string
+  description: string
+  amount: number
+  matchedBy: 'Name' | 'Amount'
+}
+
+export interface Payment {
+  id: string
+  amount: number
+  paidOn: string
+  externalReference: string | null
+  note: string | null
+}
+
+export interface ResidentSettlement {
+  residentId: string
+  residentName: string
+  amountDue: number
+  paid: number
+  balance: number
+  payments: Payment[]
+  suggestion: StatementMatch | null
+}
+
+export interface BillSettlement {
+  expenseId: string
+  description: string
+  category: ExpenseCategory
+  amount: number
+  paidOn: string | null
+  paidFromPersonalAccount: boolean
+  suggestion: StatementMatch | null
+}
+
+export interface Settlement {
+  referenceMonth: string
+  status: BillingPeriodStatus
+  isSettled: boolean
+  residents: ResidentSettlement[]
+  bills: BillSettlement[]
+  unmatchedLines: BankStatementLine[]
+  ignoredLineCount: number
+}
+
+export interface CategoryAmount {
+  category: ExpenseCategory
+  amount: number
+}
+
+export interface MonthSummary {
+  referenceMonth: string
+  status: BillingPeriodStatus
+  residentCount: number
+  rent: number
+  sharedExpenses: number
+  totalExpenses: number
+  totalDue: number
+  averagePerResident: number
+  byCategory: CategoryAmount[]
+}
+
+export interface ResidentHistory {
+  residentId: string
+  residentName: string
+  months: { referenceMonth: string; amountDue: number }[]
+}
+
+export interface Dashboard {
+  months: MonthSummary[]
+  residents: ResidentHistory[]
 }

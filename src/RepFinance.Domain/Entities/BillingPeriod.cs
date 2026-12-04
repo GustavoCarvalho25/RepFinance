@@ -225,6 +225,13 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         _adjustments.Remove(adjustment);
     }
 
+    /// <summary>Changes the split rules of this month only (the next month copies them when it opens).</summary>
+    public void ChangeSettings(BillingSettings settings)
+    {
+        EnsureIsOpen();
+        Settings = Guard.Against.Null(settings, nameof(settings));
+    }
+
     /// <summary>Calculates the statements without changing anything. Use it to review before publishing.</summary>
     public IReadOnlyList<ResidentStatement> PreviewStatements() => RentCalculator.Calculate(BuildCalculationInput());
 

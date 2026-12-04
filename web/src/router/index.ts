@@ -1,18 +1,37 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import BillingPeriodsView from '../views/BillingPeriodsView.vue'
+import DashboardView from '../views/DashboardView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/competencias' },
-    { path: '/competencias', name: 'billing-periods', component: BillingPeriodsView },
+    { path: '/', name: 'dashboard', component: DashboardView, meta: { title: 'Painel' } },
     {
-      path: '/competencias/:month',
-      name: 'billing-period',
-      component: () => import('../views/BillingPeriodDetailView.vue'),
+      path: '/fechamento/:month?',
+      name: 'closing',
+      component: () => import('../views/ClosingView.vue'),
       props: true,
+      meta: { title: 'Fechamento' },
     },
-    { path: '/moradores', name: 'residents', component: () => import('../views/ResidentsView.vue') },
-    { path: '/quartos', name: 'rooms', component: () => import('../views/RoomsView.vue') },
+    {
+      path: '/conferencia/:month?',
+      name: 'settlement',
+      component: () => import('../views/SettlementView.vue'),
+      props: true,
+      meta: { title: 'Conferência' },
+    },
+    { path: '/historico', name: 'history', component: () => import('../views/HistoryView.vue'), meta: { title: 'Histórico' } },
+    {
+      path: '/configuracoes',
+      name: 'settings',
+      component: () => import('../views/SettingsView.vue'),
+      meta: { title: 'Configurações' },
+    },
+    // Old links from the first version
+    { path: '/competencias/:month', redirect: (to) => `/fechamento/${String(to.params.month)}` },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${String(to.meta.title)} · RepFinance` : 'RepFinance'
 })

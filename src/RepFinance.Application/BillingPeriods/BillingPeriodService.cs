@@ -154,6 +154,13 @@ public sealed class BillingPeriodService(
             .ToList();
     }
 
+    public Task<BillingPeriodDto> UpdateSettingsAsync(string month, UpdateSettingsRequest request, CancellationToken cancellationToken = default) =>
+        ChangeAsync(
+            month,
+            period => period.ChangeSettings(new BillingSettings(
+                Percentage.FromPercent(request.SharedAreaPercent), new Money(request.KittyPerResident))),
+            cancellationToken);
+
     public Task<BillingPeriodDto> PublishAsync(string month, CancellationToken cancellationToken = default) =>
         ChangeAsync(month, period => period.Publish(timeProvider.GetUtcNow()), cancellationToken);
 

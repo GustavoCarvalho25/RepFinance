@@ -96,4 +96,8 @@ public sealed record FillPendingExpenseRequest(decimal Amount, Guid? PaidByResid
 
 public sealed record UpdateExpenseRequest(ExpenseCategory Category, string Description, decimal Amount, Guid? PaidByResidentId = null);
 
+/// <param name="SharedAreaPercent">Part of the rent split equally among everyone, e.g. 50.</param>
+/// <param name="KittyPerResident">"Caixinha" each resident adds every month, e.g. 10.</param>
+public sealed record UpdateSettingsRequest(decimal SharedAreaPercent, decimal KittyPerResident);
+
 public sealed record AddAdjustmentRequest(Guid ResidentId, AdjustmentType Type, decimal Amount, string Reason);
