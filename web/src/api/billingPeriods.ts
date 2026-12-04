@@ -36,6 +36,12 @@ export const billingPeriodsApi = {
   async open(referenceMonth: string) {
     return (await http.post<BillingPeriod>('/api/billing-periods', { referenceMonth })).data
   },
+  async remove(month: string) {
+    await http.delete(path(month))
+  },
+  async bringRecurring(month: string) {
+    return (await http.post<BillingPeriod>(`${path(month)}/recurring-expenses`)).data
+  },
   async updateSettings(month: string, sharedAreaPercent: number, kittyPerResident: number) {
     return (await http.put<BillingPeriod>(`${path(month)}/settings`, { sharedAreaPercent, kittyPerResident })).data
   },
