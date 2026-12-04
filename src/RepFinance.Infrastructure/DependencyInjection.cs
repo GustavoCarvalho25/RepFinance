@@ -15,7 +15,7 @@ namespace RepFinance.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString, Email.EmailOptions? email = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
@@ -45,11 +45,21 @@ public static class DependencyInjection
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
             })
             .AddEntityFrameworkStores<RepFinanceDbContext>()
-            .AddSignInManager();
+            .AddSignInManager()
+            .AddDefaultTokenProviders(); // password reset links
+
+        // A reset link works for 2 hours
+        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(2));
 
         // Bank statement formats. The import service picks the first one that can read the uploaded file.
         services.AddSingleton<IBankStatementReader, ItauPdfStatementReader>();
         services.AddSingleton<IBankStatementReader, OfxStatementReader>();
+
+        // E-mail: real SMTP when configured, otherwise the message goes to the log (development)
+        if (!string.IsNullOrWhiteSpace(email?.Host))
+            services.AddSingleton<RepFinance.Application.Common.IEmailSender>(new Email.SmtpEmailSender(email));
+        else
+            services.AddSingleton<RepFinance.Application.Common.IEmailSender, Email.LogEmailSender>();
 
         services.AddSingleton<ISpreadsheetReader, XlsxReader>();
         services.AddSingleton<RepFinance.Application.Exports.ISpreadsheetWriter, XlsxWriter>();

@@ -63,6 +63,15 @@ internal static class AdminEndpoints
                 SetStatusAsync(db, me, userId, UserStatus.Blocked))
             .WithSummary("Blocks an account: it stops working at the next request");
 
+        // Without e-mail configured (or for someone who does not get it), the admin sends the link by WhatsApp
+        admin.MapPost("/users/{userId:guid}/reset-link", async (Guid userId, HttpContext http, UserManager<AppUser> users, IConfiguration configuration) =>
+            {
+                var user = await users.FindByIdAsync(userId.ToString()) ?? throw new NotFoundException($"User {userId} was not found.");
+                var link = await Auth.AuthEndpoints.ResetLinkAsync(user, users, Auth.AuthEndpoints.PublicUrl(http, configuration));
+                return TypedResults.Ok(new { link });
+            })
+            .WithSummary("A 2-hour link for this person to create a new password");
+
         admin.MapPut("/users/{userId:guid}/platform-admin", async (Guid userId, SetPlatformAdminRequest request, RepFinanceDbContext db, ICurrentUser me) =>
             {
                 if (userId == me.UserId && !request.IsPlatformAdmin)

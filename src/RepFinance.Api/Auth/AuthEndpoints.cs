@@ -12,6 +12,10 @@ public sealed record RegisterRequest(string Name, string Email, string Password)
 
 public sealed record LoginRequest(string Email, string Password);
 
+public sealed record ForgotPasswordRequest(string Email);
+
+public sealed record ResetPasswordRequest(string Email, string Token, string Password);
+
 /// <param name="Status">"Pending" (waiting for a platform admin), "Active" or "Blocked".</param>
 public sealed record MeDto(Guid Id, string Name, string Email, bool IsPlatformAdmin, string Status, IReadOnlyList<HouseDto> Houses);
 
@@ -79,6 +83,43 @@ internal static class AuthEndpoints
             })
             .WithSummary("Signs in (sets the auth cookie)");
 
+        // Forgot password: always the same answer, so nobody finds out which e-mails have an account
+        group.MapPost("/forgot-password", async (ForgotPasswordRequest request, HttpContext http, UserManager<AppUser> users,
+                RepFinance.Application.Common.IEmailSender email, IConfiguration configuration) =>
+            {
+                var user = await users.FindByEmailAsync(request.Email.Trim());
+                if (user is { Status: not UserStatus.Blocked })
+                {
+                    var link = await ResetLinkAsync(user, users, PublicUrl(http, configuration));
+                    var name = System.Net.WebUtility.HtmlEncode(user.DisplayName);
+                    await email.SendAsync(user.Email!, "RepFin: criar uma nova senha",
+                        $"<p>Olá, {name}!</p>" +
+                        "<p>Para criar uma nova senha no RepFin, abra o link abaixo. Ele vale por 2 horas.</p>" +
+                        $"<p><a href=\"{link}\">{link}</a></p>" +
+                        "<p>Se não foi você quem pediu, ignore este e-mail: sua senha continua a mesma.</p>");
+                }
+
+                return Results.NoContent();
+            })
+            .WithSummary("Sends a link to create a new password (same answer whether the e-mail exists or not)");
+
+        group.MapPost("/reset-password", async (ResetPasswordRequest request, UserManager<AppUser> users) =>
+            {
+                var user = await users.FindByEmailAsync(request.Email.Trim());
+                if (user is null)
+                    return Problem(StatusCodes.Status400BadRequest, "Este link não vale mais. Peça um novo.");
+
+                var result = await users.ResetPasswordAsync(user, request.Token, request.Password);
+                if (!result.Succeeded)
+                    return Problem(StatusCodes.Status400BadRequest,
+                        result.Errors.Any(e => e.Code == "InvalidToken") ? "Este link não vale mais. Peça um novo." : string.Join(" ", result.Errors.Select(Translate)));
+
+                await users.SetLockoutEndDateAsync(user, null); // a fresh password also ends a lockout
+                await users.ResetAccessFailedCountAsync(user);
+                return Results.NoContent();
+            })
+            .WithSummary("Sets a new password with the link's token");
+
         group.MapPost("/logout", async (SignInManager<AppUser> signIn) =>
             {
                 await signIn.SignOutAsync();
@@ -98,6 +139,19 @@ internal static class AuthEndpoints
 
         return app;
     }
+
+    /// <summary>Link to the frontend page that sets the new password.</summary>
+    internal static async Task<string> ResetLinkAsync(AppUser user, UserManager<AppUser> users, string publicUrl)
+    {
+        var token = await users.GeneratePasswordResetTokenAsync(user);
+        return $"{publicUrl.TrimEnd('/')}/redefinir-senha?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(token)}";
+    }
+
+    /// <summary>The frontend's address: App:PublicUrl in production, otherwise the page that made the request.</summary>
+    internal static string PublicUrl(HttpContext http, IConfiguration configuration) =>
+        configuration["App:PublicUrl"] is { Length: > 0 } configured
+            ? configured
+            : http.Request.Headers.Origin.FirstOrDefault() is { Length: > 0 } origin ? origin : $"{http.Request.Scheme}://{http.Request.Host}";
 
     private static IResult Problem(int status, string detail) => Results.Problem(statusCode: status, detail: detail);
 

@@ -28,6 +28,18 @@ export const router = createRouter({
       meta: { title: 'Criar conta', public: true, bare: true },
     },
     {
+      path: '/esqueci-senha',
+      name: 'forgot-password',
+      component: () => import('../views/ForgotPasswordView.vue'),
+      meta: { title: 'Esqueci a senha', public: true, bare: true },
+    },
+    {
+      path: '/redefinir-senha',
+      name: 'reset-password',
+      component: () => import('../views/ResetPasswordView.vue'),
+      meta: { title: 'Nova senha', public: true, bare: true, anyone: true },
+    },
+    {
       path: '/convite/:token',
       name: 'invite',
       component: () => import('../views/AcceptInviteView.vue'),

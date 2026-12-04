@@ -8,7 +8,7 @@ import { useAction } from '../composables/useAction'
 import { useMonths } from '../composables/useMonths'
 import { formatMonth } from '../utils/format'
 
-/** Picks a range of months and downloads them in the layout of tabs 1, 2 and 4 of the old spreadsheet. */
+/** Picks a range of months and downloads them as three history sheets, ready to copy into a spreadsheet. */
 const props = defineProps<{ month?: string }>()
 const visible = defineModel<boolean>('visible', { required: true })
 
@@ -38,13 +38,11 @@ async function download() {
 <template>
   <Dialog v-model:visible="visible" modal header="Exportar para a planilha" :style="{ width: '30rem' }">
     <div class="form-grid">
-      <p class="muted">
-        Baixa um arquivo com três abas no formato da planilha antiga, para copiar e colar:
-      </p>
+      <p class="muted">Baixa um arquivo de Excel com o histórico dos meses escolhidos, em três abas fáceis de copiar:</p>
       <ul class="tabs-list muted">
-        <li><strong>1. Fluxo de Caixa:</strong> um bloco "GASTOS mês" por mês. Cole a partir da coluna B; a coluna Caixa ficou de fora porque é fórmula.</li>
-        <li><strong>2. Contas do Mês:</strong> uma linha por mês, nas colunas da planilha. O arrecadado só vem com o mês fechado.</li>
-        <li><strong>4. Controle de Pagamentos:</strong> cada mês é uma coluna; o valor é a parte de cada um, sem caixinha.</li>
+        <li><strong>Fluxo de Caixa:</strong> um bloco "GASTOS mês" por mês, com data, quem, o quê, valor e se já foi acertado.</li>
+        <li><strong>Contas do Mês:</strong> uma linha por mês, com o total de cada categoria, o gasto total, o arrecadado e a sobra (estes dois com o mês fechado).</li>
+        <li><strong>Controle de Pagamentos:</strong> cada morador numa linha e cada mês numa coluna, com a parte de cada um (sem caixinha).</li>
       </ul>
       <div class="range">
         <div class="field">

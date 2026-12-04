@@ -13,6 +13,7 @@ import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import { useConfirm } from 'primevue/useconfirm'
+import { useToast } from 'primevue/usetoast'
 import { adminApi, type AdminHouse, type AdminMonth, type AdminOverview, type AdminUser } from '../api/admin'
 import ColumnFilter from '../components/ColumnFilter.vue'
 import { useAction } from '../composables/useAction'
@@ -25,6 +26,7 @@ import { formatCurrency, formatDateTime, formatMonth, statusLabels as monthStatu
 const session = useSession()
 const router = useRouter()
 const confirm = useConfirm()
+const toast = useToast()
 const { busy, run } = useAction()
 
 const overview = ref<AdminOverview | null>(null)
@@ -69,6 +71,13 @@ function block(user: AdminUser) {
       overview.value = (await run(adminApi.overview)) ?? overview.value
     },
   })
+}
+
+async function copyResetLink(user: AdminUser) {
+  const result = await run(() => adminApi.resetLink(user.id))
+  if (!result) return
+  await navigator.clipboard.writeText(result.link)
+  toast.add({ severity: 'success', summary: 'Link copiado', detail: `Mande para ${user.name}: vale por 2 horas.`, life: 5000 })
 }
 
 async function toggleAdmin(user: AdminUser) {
@@ -227,12 +236,13 @@ function removeMember(house: AdminHouse, userId: string, name: string) {
             <Column header="Criada em">
               <template #body="{ data }">{{ formatDateTime(data.createdAt) }}</template>
             </Column>
-            <Column header-style="width: 16rem">
+            <Column header-style="width: 22rem">
               <template #body="{ data }">
                 <template v-if="data.id !== session.me?.id">
                   <Button v-if="data.status !== 'Active'" label="Liberar" size="small" :loading="busy" @click="approve(data)" />
                   <Button v-else label="Bloquear" size="small" severity="danger" text @click="block(data)" />
                   <Button :label="data.isPlatformAdmin ? 'Tirar admin' : 'Tornar admin'" size="small" severity="secondary" text @click="toggleAdmin(data)" />
+                  <Button label="Link de nova senha" size="small" severity="secondary" text @click="copyResetLink(data)" />
                 </template>
                 <span v-else class="muted">você</span>
               </template>

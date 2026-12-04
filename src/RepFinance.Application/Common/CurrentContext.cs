@@ -33,3 +33,9 @@ public sealed class RequestContext : ICurrentHouse, ICurrentUser
 }
 
 public sealed class ForbiddenException(string message) : Exception(message);
+
+/// <summary>Sends e-mail (password reset). Without SMTP configured, the message only goes to the log.</summary>
+public interface IEmailSender
+{
+    Task SendAsync(string to, string subject, string htmlBody, CancellationToken cancellationToken = default);
+}

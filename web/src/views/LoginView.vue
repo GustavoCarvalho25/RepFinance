@@ -51,6 +51,7 @@ async function submit() {
         <div class="field">
           <label for="password">Senha</label>
           <Password v-model="password" input-id="password" :feedback="false" toggle-mask autocomplete="current-password" fluid />
+          <RouterLink :to="{ name: 'forgot-password' }" class="forgot">Esqueci a senha</RouterLink>
         </div>
         <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
         <Button type="submit" label="Entrar" :loading="busy" :disabled="!email || !password" fluid />
@@ -60,3 +61,10 @@ async function submit() {
     </section>
   </main>
 </template>
+
+<style scoped>
+.forgot {
+  align-self: flex-end;
+  font-size: 0.88rem;
+}
+</style>

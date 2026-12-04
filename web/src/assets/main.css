@@ -317,6 +317,18 @@ a {
   gap: 1.25rem;
 }
 
+/* Side-by-side blocks keep the same distance from the blocks above and below as any other block,
+   and the second one does not get pushed down by the "panel + panel" margin */
+.content > .panel + .grid-2,
+.content > .grid-2 + .panel,
+.content > .grid-2 + .grid-2 {
+  margin-top: 1.25rem;
+}
+
+.grid-2 > .panel + .panel {
+  margin-top: 0;
+}
+
 .empty {
   padding: 2.5rem 1rem;
   text-align: center;
