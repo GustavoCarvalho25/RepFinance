@@ -20,6 +20,9 @@ public interface ICurrentUser
 public sealed class RequestContext : ICurrentHouse, ICurrentUser
 {
     public Guid? HouseId { get; set; }
+
+    /// <summary>The caller's role in <see cref="HouseId"/> (null for a platform admin who is not a member).</summary>
+    public Domain.Enums.HouseRole? HouseRole { get; set; }
     public Guid? UserId { get; set; }
     public bool IsPlatformAdmin { get; set; }
 }

@@ -15,7 +15,7 @@ export function setActiveHouse(id: string | null) {
   activeHouseId = id
 }
 
-const notPerHouse = /^\/api\/(auth|houses|admin)(\/|\?|$)/
+const notPerHouse = /^\/api\/(auth|houses|admin|invites)(\/|\?|$)/
 
 http.interceptors.request.use((config) => {
   // Required by the API on every change: a form on another site cannot send it (protection against CSRF)

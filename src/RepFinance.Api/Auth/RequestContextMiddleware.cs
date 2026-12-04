@@ -50,11 +50,16 @@ internal sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Req
                 .SelectMany(h => h.Members.Where(m => m.UserId == caller).Select(m => (HouseRole?)m.Role))
                 .FirstOrDefaultAsync(http.RequestAborted);
 
-            if (role != HouseRole.Treasurer && !context.IsPlatformAdmin)
+            // Treasurers (and platform admins) open everything; residents only the endpoints of the resident portal
+            var residentAllowed = http.GetEndpoint()?.Metadata.GetMetadata<ResidentAllowedMetadata>() is not null;
+            var allowed = role == HouseRole.Treasurer || context.IsPlatformAdmin || (role == HouseRole.Resident && residentAllowed);
+            if (!allowed)
             {
                 await Deny(http, StatusCodes.Status403Forbidden, "Você não tem acesso a esta casa.");
                 return;
             }
+
+            context.HouseRole = role;
 
             if (role is null)
                 logger.LogInformation("Platform admin {UserId} opened house {HouseId}: {Method} {Path}",
@@ -79,6 +84,9 @@ internal sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Req
 
 /// <summary>Marks the endpoints that work inside one house.</summary>
 internal sealed class HouseScopedMetadata;
+
+/// <summary>House endpoints that residents can open too (the resident portal), not only treasurers.</summary>
+internal sealed class ResidentAllowedMetadata;
 
 /// <summary>
 /// Cookie sign-in + JSON API: a form on another site cannot send custom headers, so requiring one on every

@@ -10,6 +10,10 @@ declare module 'vue-router' {
     public?: boolean
     /** Full page, without the house menu. */
     bare?: boolean
+    /** Open also when already signed in (an invite can be accepted by a signed-in person). */
+    anyone?: boolean
+    /** Residents can open it (the portal); everything else in a house is for treasurers. */
+    resident?: boolean
   }
 }
 
@@ -23,6 +27,13 @@ export const router = createRouter({
       component: () => import('../views/RegisterView.vue'),
       meta: { title: 'Criar conta', public: true, bare: true },
     },
+    {
+      path: '/convite/:token',
+      name: 'invite',
+      component: () => import('../views/AcceptInviteView.vue'),
+      props: true,
+      meta: { title: 'Convite', public: true, bare: true, anyone: true },
+    },
     { path: '/admin', name: 'admin', component: () => import('../views/AdminView.vue'), meta: { title: 'Admin', bare: true } },
     { path: '/casas', name: 'houses', component: () => import('../views/HousesView.vue'), meta: { title: 'Suas casas', bare: true } },
     // "/" opens the last house used (see the guard below)
@@ -33,6 +44,7 @@ export const router = createRouter({
       path: '/c/:houseId',
       children: [
         { path: '', name: 'dashboard', component: DashboardView, meta: { title: 'Painel' } },
+        { path: 'minha-conta', name: 'portal', component: () => import('../views/PortalView.vue'), meta: { title: 'Minha conta', resident: true } },
         {
           path: 'fechamento/:month?',
           name: 'closing',
@@ -73,7 +85,7 @@ router.beforeEach(async (to) => {
   const session = useSession()
   if (!session.loaded) await session.load()
 
-  if (to.meta.public) return session.me ? { name: 'home' } : true
+  if (to.meta.public) return session.me && !to.meta.anyone ? { name: 'home' } : true
   if (!session.me) return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
 
   if (to.name === 'admin' && !session.me.isPlatformAdmin) return { name: 'home' }
@@ -81,14 +93,18 @@ router.beforeEach(async (to) => {
   if (to.name === 'home') {
     const id = session.preferredHouseId()
     if (!id) return { name: 'houses' }
-    const next = typeof to.query.next === 'string' ? to.query.next : 'dashboard'
-    return { name: next, params: { houseId: id, ...(to.query.month ? { month: String(to.query.month) } : {}) } }
+    const isResident = session.houses.find((h) => h.id === id)?.role === 'Resident'
+    const next = isResident ? 'portal' : typeof to.query.next === 'string' ? to.query.next : 'dashboard'
+    return { name: next, params: { houseId: id, ...(to.query.month && !isResident ? { month: String(to.query.month) } : {}) } }
   }
 
   const houseId = typeof to.params.houseId === 'string' ? to.params.houseId : null
   if (houseId) {
-    if (!session.houses.some((h) => h.id === houseId)) return { name: 'houses' }
+    const house = session.houses.find((h) => h.id === houseId)
+    if (!house) return { name: 'houses' }
     session.selectHouse(houseId)
+    // Residents only see their own page
+    if (house.role === 'Resident' && !to.meta.resident) return { name: 'portal', params: { houseId } }
   }
   return true
 })

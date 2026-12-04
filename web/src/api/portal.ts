@@ -1,0 +1,44 @@
+import { http } from './http'
+import type { ExpenseCategory, Portal, Purchase } from '../types/api'
+
+/** What a resident sees and sends (their own bill and purchases). */
+export const portalApi = {
+  async get() {
+    return (await http.get<Portal>('/api/portal')).data
+  },
+  async sendPurchase(purchase: { description: string; amount: number; purchasedOn: string; category: ExpenseCategory }) {
+    return (await http.post<Purchase>('/api/portal/purchases', purchase)).data
+  },
+  async cancelPurchase(id: string) {
+    return (await http.delete<Purchase>(`/api/portal/purchases/${id}`)).data
+  },
+}
+
+/** The treasurer's view of the purchases residents sent. */
+export const purchasesApi = {
+  async list() {
+    return (await http.get<Purchase[]>('/api/purchases')).data
+  },
+  async remove(id: string, reason: string | null) {
+    return (await http.post<Purchase>(`/api/purchases/${id}/remove`, { reason })).data
+  },
+}
+
+export interface InviteInfo {
+  houseName: string
+  residentName: string
+  usable: boolean
+}
+
+export const invitesApi = {
+  /** Treasurer: a 7-day link for one resident. */
+  async create(residentId: string) {
+    return (await http.post<{ token: string; expiresAt: string }>(`/api/residents/${residentId}/invite`)).data
+  },
+  async info(token: string) {
+    return (await http.get<InviteInfo>(`/api/invites/${token}`)).data
+  },
+  async accept(token: string, email: string, password: string, name: string | null) {
+    return (await http.post<{ houseId: string }>(`/api/invites/${token}/accept`, { email, password, name })).data
+  },
+}

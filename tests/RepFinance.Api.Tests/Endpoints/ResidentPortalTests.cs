@@ -1,0 +1,82 @@
+using System.Net;
+using System.Net.Http.Json;
+using RepFinance.Api.Auth;
+using RepFinance.Api.Tests.Infrastructure;
+using RepFinance.Application.BillingPeriods;
+using RepFinance.Application.Portal;
+using RepFinance.Application.Purchases;
+using RepFinance.Application.Residents;
+using RepFinance.Application.Rooms;
+
+namespace RepFinance.Api.Tests.Endpoints;
+
+/// <summary>
+/// Invite → the resident signs up → sends purchases in the portal. A purchase goes into the open month;
+/// after the month was sent to the residents, it waits for the next one. The treasurer can take any out (kept as removed).
+/// </summary>
+public class ResidentPortalTests(ApiFactory factory) : ApiTestBase(factory)
+{
+    [Fact]
+    public async Task AResidentInvited_SendsPurchases_ThatGoIntoTheRightMonth()
+    {
+        // Arrange: Ana lives in the house; November is open
+        var ana = await PostAsync<ResidentDto>("/api/residents", new { name = "Ana" });
+        var room = await PostAsync<RoomDto>("/api/rooms", new { name = "Suíte", score = 8m, capacity = 1 });
+        await PostAsync<BillingPeriodDto>("/api/billing-periods", new { referenceMonth = "2026-11" });
+        await PostAsync<BillingPeriodDto>("/api/billing-periods/2026-11/occupancies", new { residentId = ana.Id, roomId = room.Id });
+        var link = await PostAsync<InviteLinkDto>($"/api/residents/{ana.Id}/invite");
+
+        // Act 1: Ana opens the link and creates her account
+        var anaClient = NewClient(new HouseRouteHandler { HouseId = HouseId });
+        var info = await anaClient.GetFromJsonAsync<InviteInfoDto>($"/api/invites/{link.Token}", Json);
+        var accept = await anaClient.PostAsJsonAsync($"/api/invites/{link.Token}/accept",
+            new { email = "ana@teste.dev", password = Password, name = "Ana" }, Json);
+
+        // Assert 1: she is in, as a resident, without waiting for the platform admin
+        info!.ResidentName.Should().Be("Ana");
+        accept.StatusCode.Should().Be(HttpStatusCode.OK);
+        var portal = await anaClient.GetFromJsonAsync<PortalDto>("/api/portal", Json);
+        portal!.Name.Should().Be("Ana");
+        portal.PurchasesGoTo.Should().Be("2026-11");
+        (await anaClient.GetAsync("/api/residents")).StatusCode.Should().Be(HttpStatusCode.Forbidden); // treasurer screens
+        (await anaClient.PostAsJsonAsync($"/api/invites/{link.Token}/accept", new { email = "x@teste.dev", password = Password, name = "X" }, Json))
+            .StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity); // a link works once
+
+        // Act 2: a purchase while November is open goes straight into it
+        var cable = await SendAsync(anaClient, "Cabo de rede", 58m);
+        var november = await GetAsync<BillingPeriodDto>("/api/billing-periods/2026-11");
+
+        // Assert 2
+        cable.Status.Should().Be("Included");
+        cable.Month.Should().Be("2026-11");
+        november.Expenses.Should().ContainSingle(e => e.Description == "Cabo de rede" && e.Source == "Resident" && e.PaidByResidentName == "Ana");
+
+        // Act 3: November is sent to the residents; a new purchase waits for December
+        await PostAsync<object>("/api/billing-periods/2026-11/expenses", new { category = "Rent", description = "Aluguel", amount = 1000m });
+        await PostAsync<BillingPeriodDto>("/api/billing-periods/2026-11/publish");
+        var groceries = await SendAsync(anaClient, "Compras", 40m);
+        var december = await PostAsync<BillingPeriodDto>("/api/billing-periods", new { referenceMonth = "2026-12" });
+
+        // Assert 3
+        groceries.Status.Should().Be("Pending");
+        december.Expenses.Should().ContainSingle(e => e.Description == "Compras" && e.PaidByResidentName == "Ana");
+
+        // Act 4: the treasurer takes it out (soft delete)
+        var removed = await PostAsync<PurchaseDto>($"/api/purchases/{groceries.Id}/remove", new { reason = "Já estava no mês passado" });
+
+        // Assert 4: it leaves December but stays on record
+        removed.Status.Should().Be("Removed");
+        removed.RemovalReason.Should().Be("Já estava no mês passado");
+        (await GetAsync<BillingPeriodDto>("/api/billing-periods/2026-12")).Expenses.Should().NotContain(e => e.Description == "Compras");
+        (await GetAsync<List<PurchaseDto>>("/api/purchases")).Should().HaveCount(2);
+        (await anaClient.GetFromJsonAsync<PortalDto>("/api/portal", Json))!.Purchases.Should().Contain(p => p.Id == groceries.Id && p.Status == "Removed");
+    }
+
+    private static async Task<PurchaseDto> SendAsync(HttpClient client, string description, decimal amount)
+    {
+        var response = await client.PostAsJsonAsync("/api/portal/purchases",
+            new { description, amount, purchasedOn = "2026-11-20", category = "Groceries" }, Json);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<PurchaseDto>(Json))!;
+    }
+}

@@ -17,6 +17,8 @@ import OpenMonthDialog from '../components/OpenMonthDialog.vue'
 import PendingBillDialog from '../components/PendingBillDialog.vue'
 import ImportStatementDialog from '../components/ImportStatementDialog.vue'
 import ExportSpreadsheetDialog from '../components/ExportSpreadsheetDialog.vue'
+import { purchasesApi } from '../api/portal'
+import Dialog from 'primevue/dialog'
 import WhatsAppDialog from '../components/WhatsAppDialog.vue'
 import { billingPeriodsApi, type ExpenseInput } from '../api/billingPeriods'
 import { residentsApi, roomsApi } from '../api/settings'
@@ -24,8 +26,8 @@ import ColumnFilter from '../components/ColumnFilter.vue'
 import { useTableFilters } from '../composables/useTableFilters'
 import { useAction } from '../composables/useAction'
 import { useMonths } from '../composables/useMonths'
-import type { AdjustmentType, BillingPeriod, BillsSplitRule, Expense, ExpenseCategory, Occupancy, PendingExpense, RentSplitRule, Resident, Room } from '../types/api'
-import { adjustmentLabels, categoryLabels, categoryOptions, formatCurrency, formatMonth, monthName } from '../utils/format'
+import type { AdjustmentType, BillingPeriod, BillsSplitRule, Expense, ExpenseCategory, Occupancy, PendingExpense, Purchase, RentSplitRule, Resident, Room } from '../types/api'
+import { adjustmentLabels, categoryLabels, categoryOptions, formatCurrency, formatDate, formatMonth, monthName } from '../utils/format'
 
 const props = defineProps<{ month?: string }>()
 const router = useRouter()
@@ -60,6 +62,7 @@ onMounted(async () => {
     rooms.value = roomList
   })
   await showMonth(props.month)
+  await loadPurchases()
 })
 
 watch(() => props.month, (value) => showMonth(value))
@@ -157,7 +160,7 @@ function dismissPending(bill: PendingExpense) {
   })
 }
 
-const sourceLabels = { Manual: 'Digitada', Recurring: 'Conta fixa', BankStatement: 'Extrato' } as const
+const sourceLabels = { Manual: 'Digitada', Recurring: 'Conta fixa', BankStatement: 'Extrato', Resident: 'Morador' } as const
 
 // ---------- residents of the month ----------
 
@@ -295,6 +298,39 @@ function reopen() {
       await loadMonths()
     },
   })
+}
+
+// ---------- purchases sent by residents ----------
+
+const purchases = ref<Purchase[]>([])
+
+async function loadPurchases() {
+  purchases.value = (await run(purchasesApi.list)) ?? []
+}
+
+/** This month's purchases, plus the ones waiting for the next month to open. */
+const monthPurchases = computed(() =>
+  purchases.value.filter((p) => p.month === month.value || p.status === 'Pending' || (p.status === 'Removed' && p.month === month.value)),
+)
+
+const removeDialog = ref(false)
+const removing = ref<Purchase | null>(null)
+const removalReason = ref('')
+
+function askRemove(purchase: Purchase) {
+  removing.value = purchase
+  removalReason.value = ''
+  removeDialog.value = true
+}
+
+async function confirmRemove() {
+  const purchase = removing.value
+  if (!purchase) return
+  const removed = await run(() => purchasesApi.remove(purchase.id, removalReason.value.trim() || null), 'Compra removida')
+  if (!removed) return
+  removeDialog.value = false
+  await loadPurchases()
+  await showMonth(month.value)
 }
 
 /** Throws the open month away, e.g. to open it again after registering the recurring bills. */
@@ -621,6 +657,55 @@ const adjustmentRows = computed(() =>
         </form>
       </section>
     </div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Compras dos moradores</h2>
+          <p>
+            O que os moradores lançaram no portal. Entram como despesa paga por eles (adiantamento do aluguel). Depois que o mês é
+            enviado, as novas esperam o próximo mês. Remover não apaga: fica registrado com o motivo.
+          </p>
+        </div>
+      </div>
+      <DataTable :value="monthPurchases" data-key="id" size="small" paginator :rows="10">
+        <template #empty>Nenhuma compra lançada pelos moradores neste mês.</template>
+        <Column field="description" header="Compra" />
+        <Column field="residentName" header="Morador" />
+        <Column header="Valor" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
+        </Column>
+        <Column header="Data">
+          <template #body="{ data }">{{ formatDate(data.purchasedOn) }}</template>
+        </Column>
+        <Column header="Situação">
+          <template #body="{ data }">
+            <Tag v-if="data.status === 'Included'" value="No mês" severity="success" />
+            <Tag v-else-if="data.status === 'Pending'" value="Próximo mês" severity="warn" />
+            <span v-else class="muted">Removida{{ data.removalReason ? `: ${data.removalReason}` : '' }}</span>
+          </template>
+        </Column>
+        <Column header-style="width: 7rem">
+          <template #body="{ data }">
+            <Button v-if="data.status !== 'Removed' && (data.status === 'Pending' || isOpen)" label="Remover" size="small" text severity="danger" @click="askRemove(data)" />
+          </template>
+        </Column>
+      </DataTable>
+    </section>
+
+    <Dialog v-model:visible="removeDialog" modal :header="removing ? `Remover ${removing.description}` : 'Remover compra'" :style="{ width: '28rem' }">
+      <form class="form-grid" @submit.prevent="confirmRemove">
+        <p class="muted">A compra sai da conta de {{ removing?.residentName }} e fica registrada como removida. O morador vê o motivo.</p>
+        <div class="field">
+          <label for="removal-reason">Motivo (opcional)</label>
+          <InputText id="removal-reason" v-model="removalReason" placeholder="Ex.: não é gasto da casa" fluid />
+        </div>
+      </form>
+      <template #footer>
+        <Button label="Cancelar" text @click="removeDialog = false" />
+        <Button label="Remover" severity="danger" :loading="busy" @click="confirmRemove" />
+      </template>
+    </Dialog>
 
     <section class="panel">
       <div class="panel-header">

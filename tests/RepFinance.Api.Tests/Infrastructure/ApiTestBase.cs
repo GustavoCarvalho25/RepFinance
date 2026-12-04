@@ -93,7 +93,7 @@ public sealed class HouseRouteHandler : DelegatingHandler
         var path = uri.IsAbsoluteUri ? uri.AbsolutePath : uri.OriginalString;
         if (HouseId != Guid.Empty && path.StartsWith("/api/", StringComparison.Ordinal)
             && !path.StartsWith("/api/auth", StringComparison.Ordinal) && !path.StartsWith("/api/houses", StringComparison.Ordinal)
-            && !path.StartsWith("/api/admin", StringComparison.Ordinal))
+            && !path.StartsWith("/api/admin", StringComparison.Ordinal) && !path.StartsWith("/api/invites", StringComparison.Ordinal))
         {
             var builder = new UriBuilder(uri) { Path = $"/api/houses/{HouseId}/{path["/api/".Length..]}" };
             request.RequestUri = builder.Uri;

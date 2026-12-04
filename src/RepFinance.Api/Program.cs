@@ -52,6 +52,8 @@ builder.Services.AddAuthorization();
 
 // Use cases (one instance per request, like the DbContext they depend on)
 builder.Services.AddScoped<HouseService>();
+builder.Services.AddScoped<RepFinance.Application.Purchases.ResidentPurchaseService>();
+builder.Services.AddScoped<RepFinance.Application.Portal.PortalService>();
 builder.Services.AddScoped<ResidentService>();
 builder.Services.AddScoped<RoomService>();
 builder.Services.AddScoped<BillingPeriodService>();
@@ -119,6 +121,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = Dat
 app.MapAuthEndpoints();
 app.MapHouseEndpoints();
 app.MapAdminEndpoints();
+app.MapInviteEndpoints();
 
 // Everything about one house lives under /api/houses/{houseId}/...: signed in, and a treasurer of that house
 // (or a platform admin). RequestContextMiddleware checks the membership and sets the house for the database.
@@ -133,6 +136,8 @@ house.MapSettingsEndpoints();
 house.MapInsightsEndpoints();
 house.MapSettlementEndpoints();
 house.MapHistoryEndpoints();
+house.MapPortalEndpoints();
+house.MapInviteCreation();
 
 app.Run();
 

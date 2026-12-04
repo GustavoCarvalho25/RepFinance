@@ -7,6 +7,8 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
 import { residentsApi } from '../../api/settings'
+import { invitesApi } from '../../api/portal'
+import { formatDateTime } from '../../utils/format'
 import ColumnFilter from '../ColumnFilter.vue'
 import { useTableFilters } from '../../composables/useTableFilters'
 import { useAction } from '../../composables/useAction'
@@ -50,6 +52,32 @@ async function toggleActive(resident: Resident) {
   if (saved) residents.value = residents.value.map((r) => (r.id === saved.id ? saved : r))
 }
 
+// ---------- invite to the portal ----------
+
+const inviteDialog = ref(false)
+const invite = ref<{ resident: Resident; url: string; expiresAt: string } | null>(null)
+
+async function createInvite(resident: Resident) {
+  const link = await run(() => invitesApi.create(resident.id))
+  if (!link) return
+  invite.value = { resident, url: `${window.location.origin}/convite/${link.token}`, expiresAt: link.expiresAt }
+  inviteDialog.value = true
+}
+
+const copied = ref(false)
+async function copyInvite() {
+  if (!invite.value) return
+  await navigator.clipboard.writeText(invite.value.url)
+  copied.value = true
+  setTimeout(() => (copied.value = false), 2000)
+}
+
+const whatsAppUrl = computed(() =>
+  invite.value
+    ? `https://wa.me/?text=${encodeURIComponent(`Oi, ${invite.value.resident.name}! Este é o seu acesso às contas da casa: ${invite.value.url}`)}`
+    : '#',
+)
+
 const filters = useTableFilters('name', '_statement', '_status')
 const rows = computed(() =>
   residents.value.map((r) => ({ ...r, _statement: r.statementName ?? 'igual ao nome', _status: r.isActive ? 'Mora na rep' : 'Saiu' })),
@@ -81,6 +109,12 @@ const rows = computed(() =>
         <Tag :value="data.isActive ? 'Mora na rep' : 'Saiu'" :severity="data.isActive ? 'success' : 'secondary'" />
       </template>
     </Column>
+    <Column header="Acesso">
+      <template #body="{ data }">
+        <Tag v-if="data.hasAccess" value="Tem acesso" severity="info" />
+        <Button v-else-if="data.isActive" label="Convidar" icon="pi pi-link" size="small" text @click="createInvite(data)" />
+      </template>
+    </Column>
     <Column header-style="width: 14rem">
       <template #body="{ data }">
         <span class="actions">
@@ -90,6 +124,22 @@ const rows = computed(() =>
       </template>
     </Column>
   </DataTable>
+
+  <Dialog v-model:visible="inviteDialog" modal :header="invite ? `Convite para ${invite.resident.name}` : 'Convite'" :style="{ width: '32rem' }">
+    <div v-if="invite" class="form-grid">
+      <p class="muted">
+        Mande este link para {{ invite.resident.name }}. Com ele, a pessoa cria a conta e vê só a parte dela: quanto deve, o histórico e as
+        compras que lançar. Vale até {{ formatDateTime(invite.expiresAt) }} e funciona uma vez.
+      </p>
+      <InputText :model-value="invite.url" readonly fluid aria-label="Link do convite" @focus="($event.target as HTMLInputElement).select()" />
+      <div class="actions">
+        <Button :label="copied ? 'Copiado' : 'Copiar link'" :icon="copied ? 'pi pi-check' : 'pi pi-copy'" @click="copyInvite" />
+        <a :href="whatsAppUrl" target="_blank" rel="noopener" class="p-button p-button-secondary p-button-outlined whatsapp-link">
+          <i class="pi pi-whatsapp" aria-hidden="true" /> Enviar no WhatsApp
+        </a>
+      </div>
+    </div>
+  </Dialog>
 
   <Dialog v-model:visible="dialog" modal :header="editing ? `Editar ${editing.name}` : 'Novo morador'" :style="{ width: '28rem' }">
     <form class="form-grid" @submit.prevent="save">
@@ -109,3 +159,12 @@ const rows = computed(() =>
     </template>
   </Dialog>
 </template>
+
+<style scoped>
+.whatsapp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+}
+</style>
