@@ -14,11 +14,14 @@ import { errorMessage } from '../api/http'
 import { portalApi } from '../api/portal'
 import StatusTag from '../components/StatusTag.vue'
 import { useAction } from '../composables/useAction'
+import { RouterLink } from 'vue-router'
+import { useSession } from '../stores/session'
 import type { ExpenseCategory, Portal, Purchase, PurchaseStatus } from '../types/api'
 import { categoryLabels, categoryOptions, formatCurrency, formatDate, formatMonth, todayIso } from '../utils/format'
 
 /** The resident's own page: what they owe, what they paid, and the purchases they sent for the house. */
 const { busy, run } = useAction()
+const session = useSession()
 const confirm = useConfirm()
 const portal = ref<Portal | null>(null)
 const loadError = ref<string | null>(null)
@@ -85,7 +88,13 @@ const statusLabels: Record<PurchaseStatus, { label: string; severity: 'success' 
     </div>
   </header>
 
-  <Message v-if="loadError" severity="warn" :closable="false">{{ loadError }}</Message>
+  <Message v-if="loadError" severity="warn" :closable="false">
+    {{ loadError }}
+    <template v-if="session.house?.role !== 'Resident'">
+      Em <RouterLink :to="{ name: 'settings' }">Configurações → Moradores</RouterLink>, use "Vincular conta" no seu morador.
+    </template>
+    <template v-else>Peça para quem cuida das contas vincular a sua conta.</template>
+  </Message>
 
   <template v-else-if="portal">
     <section class="panel bill">

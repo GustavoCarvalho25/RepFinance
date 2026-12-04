@@ -72,6 +72,29 @@ public class ResidentPortalTests(ApiFactory factory) : ApiTestBase(factory)
         (await anaClient.GetFromJsonAsync<PortalDto>("/api/portal", Json))!.Purchases.Should().Contain(p => p.Id == groceries.Id && p.Status == "Removed");
     }
 
+    [Fact]
+    public async Task TheTreasurer_CanBeAResidentToo_ByLinkingTheirAccount()
+    {
+        // Arrange: the treasurer lives in the house as "Buzz"
+        var buzz = await PostAsync<ResidentDto>("/api/residents", new { name = "Buzz" });
+        var me = (await GetAsync<List<HouseMemberDto>>("/api/members")).Single();
+        (await Client.GetAsync("/api/portal")).StatusCode.Should().Be(HttpStatusCode.Forbidden); // not linked yet
+
+        // Act
+        var linked = await PutAsync<ResidentDto>($"/api/residents/{buzz.Id}/account", new { userId = me.UserId });
+        var portal = await GetAsync<PortalDto>("/api/portal");
+        var members = await GetAsync<List<HouseMemberDto>>("/api/members");
+
+        // Assert
+        linked.HasAccess.Should().BeTrue();
+        portal.Name.Should().Be("Buzz");
+        members.Single().ResidentName.Should().Be("Buzz");
+
+        // An account that is not in the house cannot be linked
+        var stranger = await Client.PutAsJsonAsync($"/api/residents/{buzz.Id}/account", new { userId = Guid.NewGuid() }, Json);
+        stranger.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     private static async Task<PurchaseDto> SendAsync(HttpClient client, string description, decimal amount)
     {
         var response = await client.PostAsJsonAsync("/api/portal/purchases",

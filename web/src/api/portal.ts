@@ -42,3 +42,22 @@ export const invitesApi = {
     return (await http.post<{ houseId: string }>(`/api/invites/${token}/accept`, { email, password, name })).data
   },
 }
+
+export interface HouseMember {
+  userId: string
+  name: string
+  email: string
+  role: 'Treasurer' | 'Resident'
+  residentId: string | null
+  residentName: string | null
+}
+
+/** Accounts with access to the house, and which resident each one is (treasurer). */
+export const membersApi = {
+  async list() {
+    return (await http.get<HouseMember[]>('/api/members')).data
+  },
+  async link(residentId: string, userId: string | null) {
+    return (await http.put<{ id: string; hasAccess: boolean }>(`/api/residents/${residentId}/account`, { userId })).data
+  },
+}

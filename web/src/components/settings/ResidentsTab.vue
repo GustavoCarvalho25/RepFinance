@@ -7,7 +7,9 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
 import { residentsApi } from '../../api/settings'
-import { invitesApi } from '../../api/portal'
+import { invitesApi, membersApi, type HouseMember } from '../../api/portal'
+import Select from 'primevue/select'
+import { useSession } from '../../stores/session'
 import { formatDateTime } from '../../utils/format'
 import ColumnFilter from '../ColumnFilter.vue'
 import { useTableFilters } from '../../composables/useTableFilters'
@@ -50,6 +52,51 @@ async function save() {
 async function toggleActive(resident: Resident) {
   const saved = await run(() => (resident.isActive ? residentsApi.deactivate(resident.id) : residentsApi.reactivate(resident.id)))
   if (saved) residents.value = residents.value.map((r) => (r.id === saved.id ? saved : r))
+}
+
+// ---------- accounts: who signs in as which resident ----------
+
+const session = useSession()
+const members = ref<HouseMember[]>([])
+onMounted(loadMembers)
+
+async function loadMembers() {
+  members.value = (await run(membersApi.list)) ?? []
+}
+
+const accountOf = (resident: Resident) => members.value.find((m) => m.residentId === resident.id) ?? null
+
+const linkDialog = ref(false)
+const linking = ref<Resident | null>(null)
+const linkUserId = ref<string | null>(null)
+const memberOptions = computed(() =>
+  members.value.map((m) => ({
+    value: m.userId,
+    label: `${m.name}${m.userId === session.me?.id ? ' (você)' : ''}${m.residentName ? `, hoje é ${m.residentName}` : ''}`,
+  })),
+)
+
+function openLink(resident: Resident) {
+  linking.value = resident
+  linkUserId.value = null
+  linkDialog.value = true
+}
+
+async function saveLink() {
+  const resident = linking.value
+  if (!resident || !linkUserId.value) return
+  if (await run(() => membersApi.link(resident.id, linkUserId.value), `Conta vinculada a ${resident.name}`)) {
+    linkDialog.value = false
+    residents.value = (await run(residentsApi.list)) ?? residents.value
+    await loadMembers()
+  }
+}
+
+async function unlink(resident: Resident) {
+  if (await run(() => membersApi.link(resident.id, null), `${resident.name} sem conta vinculada`)) {
+    residents.value = (await run(residentsApi.list)) ?? residents.value
+    await loadMembers()
+  }
 }
 
 // ---------- invite to the portal ----------
@@ -111,8 +158,14 @@ const rows = computed(() =>
     </Column>
     <Column header="Acesso">
       <template #body="{ data }">
-        <Tag v-if="data.hasAccess" value="Tem acesso" severity="info" />
-        <Button v-else-if="data.isActive" label="Convidar" icon="pi pi-link" size="small" text @click="createInvite(data)" />
+        <span v-if="data.hasAccess" class="access">
+          <Tag :value="accountOf(data)?.name ?? 'Tem acesso'" severity="info" icon="pi pi-user" />
+          <Button label="Desvincular" size="small" text severity="secondary" @click="unlink(data)" />
+        </span>
+        <span v-else-if="data.isActive" class="access">
+          <Button label="Vincular conta" icon="pi pi-user-plus" size="small" text @click="openLink(data)" />
+          <Button label="Convidar" icon="pi pi-link" size="small" text severity="secondary" @click="createInvite(data)" />
+        </span>
       </template>
     </Column>
     <Column header-style="width: 14rem">
@@ -124,6 +177,24 @@ const rows = computed(() =>
       </template>
     </Column>
   </DataTable>
+
+  <Dialog v-model:visible="linkDialog" modal :header="linking ? `Quem é ${linking.name}?` : 'Vincular conta'" :style="{ width: '30rem' }">
+    <form class="form-grid" @submit.prevent="saveLink">
+      <p class="muted">
+        Escolha a conta de quem é {{ linking?.name }}. A pessoa passa a ver a página "Minha conta" e a lançar as compras dela. Você
+        também pode se escolher: financeiro e morador ao mesmo tempo.
+      </p>
+      <div class="field">
+        <label for="link-account">Conta</label>
+        <Select v-model="linkUserId" input-id="link-account" :options="memberOptions" option-label="label" option-value="value" placeholder="Escolha uma conta" fluid />
+        <small>Só aparecem contas que já têm acesso à casa. Para alguém novo, use "Convidar".</small>
+      </div>
+    </form>
+    <template #footer>
+      <Button label="Cancelar" text @click="linkDialog = false" />
+      <Button label="Vincular" :loading="busy" :disabled="!linkUserId" @click="saveLink" />
+    </template>
+  </Dialog>
 
   <Dialog v-model:visible="inviteDialog" modal :header="invite ? `Convite para ${invite.resident.name}` : 'Convite'" :style="{ width: '32rem' }">
     <div v-if="invite" class="form-grid">
@@ -161,6 +232,13 @@ const rows = computed(() =>
 </template>
 
 <style scoped>
+.access {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
 .whatsapp-link {
   display: inline-flex;
   align-items: center;

@@ -30,7 +30,7 @@ public sealed class PortalService(
     {
         var userId = currentUser.UserId ?? throw new ForbiddenException("Sign in first.");
         return await residents.GetByUserIdAsync(userId, cancellationToken)
-            ?? throw new ForbiddenException("Your account is not tied to a resident of this house.");
+            ?? throw new ForbiddenException("Sua conta ainda não está ligada a um morador desta casa.");
     }
 
     public async Task<PortalDto> GetAsync(CancellationToken cancellationToken = default)

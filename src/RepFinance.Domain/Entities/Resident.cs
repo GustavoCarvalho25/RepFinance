@@ -42,4 +42,7 @@ public sealed class Resident : Entity, IAggregateRoot
         Guard.Against.Default(userId, nameof(userId));
         UserId = userId;
     }
+
+    /// <summary>The account no longer signs in as this resident (the account itself stays).</summary>
+    public void UnlinkAccount() => UserId = null;
 }
