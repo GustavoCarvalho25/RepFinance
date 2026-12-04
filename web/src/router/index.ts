@@ -23,6 +23,7 @@ export const router = createRouter({
       component: () => import('../views/RegisterView.vue'),
       meta: { title: 'Criar conta', public: true, bare: true },
     },
+    { path: '/admin', name: 'admin', component: () => import('../views/AdminView.vue'), meta: { title: 'Admin', bare: true } },
     { path: '/casas', name: 'houses', component: () => import('../views/HousesView.vue'), meta: { title: 'Suas casas', bare: true } },
     // "/" opens the last house used (see the guard below)
     { path: '/', name: 'home', component: () => import('../views/HousesView.vue'), meta: { bare: true } },
@@ -74,6 +75,8 @@ router.beforeEach(async (to) => {
 
   if (to.meta.public) return session.me ? { name: 'home' } : true
   if (!session.me) return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
+
+  if (to.name === 'admin' && !session.me.isPlatformAdmin) return { name: 'home' }
 
   if (to.name === 'home') {
     const id = session.preferredHouseId()

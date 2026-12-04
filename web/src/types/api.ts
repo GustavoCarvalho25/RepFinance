@@ -326,6 +326,9 @@ export interface House {
   /** null when a platform admin sees a house they are not a member of */
   role: HouseRole | null
   memberCount: number
+  /** "#rrggbb", or null for RepFin's default */
+  primaryColor: string | null
+  sidebarColor: string | null
 }
 
 export interface Me {

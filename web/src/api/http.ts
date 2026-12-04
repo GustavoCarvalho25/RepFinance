@@ -8,14 +8,14 @@ export const http = axios.create({
 
 /**
  * The house the screens are working on. The API modules keep calling "/api/residents"; here it becomes
- * "/api/houses/{id}/residents". Sign-in and the house list itself are not per house.
+ * "/api/houses/{id}/residents". Sign-in, the admin screen and the house list itself are not per house.
  */
 let activeHouseId: string | null = null
 export function setActiveHouse(id: string | null) {
   activeHouseId = id
 }
 
-const notPerHouse = /^\/api\/(auth|houses)(\/|\?|$)/
+const notPerHouse = /^\/api\/(auth|houses|admin)(\/|\?|$)/
 
 http.interceptors.request.use((config) => {
   // Required by the API on every change: a form on another site cannot send it (protection against CSRF)

@@ -5,6 +5,7 @@ import Toast from 'primevue/toast'
 import ConfirmDialog from 'primevue/confirmdialog'
 import Select from 'primevue/select'
 import { useSession } from './stores/session'
+import { applyBranding } from './utils/branding'
 
 // Named routes: the house in the URL (/c/{houseId}/...) is kept by the router
 const links = [
@@ -26,6 +27,13 @@ function switchHouse(houseId: string) {
   const params = name === 'closing' || name === 'settlement' ? { houseId, month: '' } : { houseId }
   router.push({ name, params })
 }
+
+// Inside a house the screens take its colours; sign-in and the house list keep RepFin's
+watch(
+  () => [route.meta.bare, session.house?.primaryColor, session.house?.sidebarColor] as const,
+  ([bare, primary, sidebar]) => (bare ? applyBranding() : applyBranding(primary, sidebar)),
+  { immediate: true },
+)
 
 async function logout() {
   await session.logout()
@@ -111,6 +119,10 @@ function onKeydown(event: KeyboardEvent) {
         <RouterLink :to="{ name: 'houses' }" class="nav-link small" v-tooltip.right="collapsed ? 'Suas casas' : undefined" @click="menuOpen = false">
           <i class="pi pi-home" aria-hidden="true" />
           <span class="nav-label">Suas casas</span>
+        </RouterLink>
+        <RouterLink v-if="session.me?.isPlatformAdmin" :to="{ name: 'admin' }" class="nav-link small" v-tooltip.right="collapsed ? 'Admin' : undefined" @click="menuOpen = false">
+          <i class="pi pi-shield" aria-hidden="true" />
+          <span class="nav-label">Admin da plataforma</span>
         </RouterLink>
         <button type="button" class="nav-link small as-button" v-tooltip.right="collapsed ? 'Sair' : undefined" @click="logout">
           <i class="pi pi-sign-out" aria-hidden="true" />

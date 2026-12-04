@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
+using RepFinance.Api.Admin;
 using RepFinance.Api.Auth;
 using RepFinance.Api.Endpoints;
 using RepFinance.Application.Common;
@@ -117,6 +118,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = Dat
 
 app.MapAuthEndpoints();
 app.MapHouseEndpoints();
+app.MapAdminEndpoints();
 
 // Everything about one house lives under /api/houses/{houseId}/...: signed in, and a treasurer of that house
 // (or a platform admin). RequestContextMiddleware checks the membership and sets the house for the database.

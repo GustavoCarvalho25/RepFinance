@@ -70,11 +70,11 @@ Hoje as categorias são um `enum` fixo. Elas passam a ser uma tabela por casa, c
 
 ## Etapas (cada uma em PRs para a branch `saas`)
 
-1. **Casas e login:** usuários, casas, vínculos e papéis; `HouseId` + filtro global; migração da VaiDaNada; telas de login e cadastro, seletor de casa.
-2. **Admin da plataforma:** lista de casas e usuários, liberar e bloquear cadastros, entrar em qualquer casa (com auditoria).
+1. ✅ **Casas e login:** usuários, casas, vínculos e papéis; `HouseId` + filtro global; migração da VaiDaNada; telas de login e cadastro, seletor de casa.
+2. ✅ **Admin da plataforma:** lista de casas e usuários, liberar e bloquear cadastros, entrar em qualquer casa (com auditoria).
 3. **Categorias por casa:** tabela de categorias, editor e migração do `enum`.
 4. **Rateio configurável:** estratégias + tela de regras da casa + testes de cada regra. A casa de aluguel fixo é o caso de teste real.
-5. **Identidade visual:** logo, cor e nome; tema dinâmico.
+5. **Identidade visual:** nome e cores ✅ (o financeiro escolhe em Configurações → Casa, com combinações prontas e aviso de contraste); falta logo.
 6. **Convites e portal do morador:** convite por link/WhatsApp; o morador vê o próprio valor e o histórico.
 7. **Depois:** Pix copia-e-cola no portal, assinatura (Asaas/Mercado Pago), página de venda, subdomínios.
 

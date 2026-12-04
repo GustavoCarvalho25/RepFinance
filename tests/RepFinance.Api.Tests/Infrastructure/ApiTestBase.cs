@@ -82,7 +82,7 @@ public abstract class ApiTestBase(ApiFactory factory) : IAsyncLifetime
     }
 }
 
-/// <summary>"/api/residents" → "/api/houses/{HouseId}/residents" (auth and the house list itself stay as they are).</summary>
+/// <summary>"/api/residents" → "/api/houses/{HouseId}/residents" (auth, admin and the house list itself stay as they are).</summary>
 public sealed class HouseRouteHandler : DelegatingHandler
 {
     public Guid HouseId { get; set; }
@@ -92,7 +92,8 @@ public sealed class HouseRouteHandler : DelegatingHandler
         var uri = request.RequestUri!;
         var path = uri.IsAbsoluteUri ? uri.AbsolutePath : uri.OriginalString;
         if (HouseId != Guid.Empty && path.StartsWith("/api/", StringComparison.Ordinal)
-            && !path.StartsWith("/api/auth", StringComparison.Ordinal) && !path.StartsWith("/api/houses", StringComparison.Ordinal))
+            && !path.StartsWith("/api/auth", StringComparison.Ordinal) && !path.StartsWith("/api/houses", StringComparison.Ordinal)
+            && !path.StartsWith("/api/admin", StringComparison.Ordinal))
         {
             var builder = new UriBuilder(uri) { Path = $"/api/houses/{HouseId}/{path["/api/".Length..]}" };
             request.RequestUri = builder.Uri;

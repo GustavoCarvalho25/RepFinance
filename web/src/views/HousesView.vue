@@ -44,7 +44,10 @@ async function logout() {
           <span class="brand-mark" aria-hidden="true">R</span>
           <span>RepFin</span>
         </div>
-        <Button :label="`Sair (${session.me?.name ?? ''})`" text size="small" @click="logout" />
+        <span class="top-actions">
+          <Button v-if="session.me?.isPlatformAdmin" label="Admin" icon="pi pi-shield" text size="small" @click="router.push({ name: 'admin' })" />
+          <Button :label="`Sair (${session.me?.name ?? ''})`" text size="small" @click="logout" />
+        </span>
       </div>
 
       <h1>{{ mine.length ? 'Suas casas' : 'Crie sua casa' }}</h1>
