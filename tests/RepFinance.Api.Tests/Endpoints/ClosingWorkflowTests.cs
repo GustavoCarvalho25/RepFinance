@@ -150,7 +150,7 @@ public class ClosingWorkflowTests(ApiFactory factory) : ApiTestBase(factory)
         period.PendingExpenses.Should().HaveCount(2);
 
         // Act: fill water in the modal, dismiss gas (no refill this month)
-        period = await PostAsync<BillingPeriodDto>($"/api/billing-periods/2026-12/pending-expenses/{water.Id}", new { amount = 519.02m });
+        period = await PostAsync<BillingPeriodDto>($"/api/billing-periods/2026-12/pending-expenses/{water.Id}", new { amount = 519.02m, saveAsDefault = true });
         var dismissed = await Client.DeleteAsync($"/api/billing-periods/2026-12/pending-expenses/{gas.Id}");
         await EnsureOk(dismissed);
         period = (await dismissed.Content.ReadFromJsonAsync<BillingPeriodDto>(Json))!;
@@ -158,6 +158,10 @@ public class ClosingWorkflowTests(ApiFactory factory) : ApiTestBase(factory)
         // Assert
         period.PendingExpenses.Should().BeEmpty();
         period.Expenses.Should().ContainSingle(e => e.Description == "Água").Which.Amount.Should().Be(519.02m);
+
+        var recurring = await GetAsync<List<RecurringExpenseDto>>("/api/recurring-expenses");
+        recurring.Single(r => r.Id == water.Id).DefaultAmount.Should().Be(519.02m); // next month comes filled
+        recurring.Single(r => r.Id == gas.Id).DefaultAmount.Should().BeNull();
     }
 
     [Fact]

@@ -8,6 +8,8 @@ namespace RepFinance.Application.BillingPeriods;
 /// <summary>
 /// Builds the text posted in the house's WhatsApp group ("Lançar no grupo o que precisam pagar").
 /// *text* is bold in WhatsApp.
+/// A negative amount means the resident spent more for the house than their own rent:
+/// the house pays them back, so the line says "recebe" instead of showing a negative value.
 /// </summary>
 public static class WhatsAppMessageFormatter
 {
@@ -22,7 +24,7 @@ public static class WhatsAppMessageFormatter
             .AppendLine();
 
         foreach (var statement in statements.OrderBy(s => s.ResidentName, StringComparer.Create(Brazil, ignoreCase: true)))
-            builder.AppendLine($"• {statement.ResidentName}: {Currency(statement.AmountDue)}{Details(statement)}");
+            builder.AppendLine($"• {statement.ResidentName}: {Amount(statement.AmountDue)}{Details(statement)}");
 
         return builder.ToString().TrimEnd();
     }
@@ -42,6 +44,9 @@ public static class WhatsAppMessageFormatter
 
         return details.Count == 0 ? string.Empty : $" ({string.Join("; ", details)})";
     }
+
+    private static string Amount(Money amountDue) =>
+        amountDue.IsNegative ? $"recebe {Currency(new Money(-amountDue.Amount))}" : Currency(amountDue);
 
     // "N2" instead of "C": "C" uses a non-breaking space after "R$", which looks odd when copied.
     private static string Currency(Money money) => $"R$ {money.Amount.ToString("N2", Brazil)}";

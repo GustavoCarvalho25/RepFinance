@@ -99,12 +99,23 @@ public sealed class BillingPeriodService(
             period => period.UpdateExpense(expenseId, request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId),
             cancellationToken);
 
-    public Task<BillingPeriodDto> FillPendingExpenseAsync(
-        string month, Guid recurringExpenseId, FillPendingExpenseRequest request, CancellationToken cancellationToken = default) =>
-        ChangeAsync(
-            month,
-            period => period.FillPendingExpense(recurringExpenseId, new Money(request.Amount), request.PaidByResidentId),
-            cancellationToken);
+    public async Task<BillingPeriodDto> FillPendingExpenseAsync(
+        string month, Guid recurringExpenseId, FillPendingExpenseRequest request, CancellationToken cancellationToken = default)
+    {
+        var period = await FindAsync(month, cancellationToken);
+        var amount = new Money(request.Amount);
+        period.FillPendingExpense(recurringExpenseId, amount, request.PaidByResidentId);
+
+        if (request.SaveAsDefault)
+        {
+            var recurring = await recurringExpenses.GetByIdAsync(recurringExpenseId, cancellationToken)
+                ?? throw new NotFoundException($"Recurring expense {recurringExpenseId} was not found.");
+            recurring.Update(recurring.Description, recurring.Category, amount);
+        }
+
+        // One SaveChanges = one transaction: the month and the recurring expense change together or not at all.
+        return await SaveAsync(period, cancellationToken);
+    }
 
     public Task<BillingPeriodDto> DismissPendingExpenseAsync(string month, Guid recurringExpenseId, CancellationToken cancellationToken = default) =>
         ChangeAsync(month, period => period.DismissExpectedExpense(recurringExpenseId), cancellationToken);

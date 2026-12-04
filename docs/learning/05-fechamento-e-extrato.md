@@ -36,8 +36,18 @@ continua recusando despesa de R$ 0. Ela vira um `ExpectedExpense`: o mês fica "
   a "Luz").
 - **Não veio conta este mês**: `DELETE /billing-periods/{mes}/pending-expenses/{contaFixaId}`.
 - **Publicar fica bloqueado** enquanto houver pendente ("Fill in the pending bills before publishing: Luz, Água").
+- No modal, `saveAsDefault: true` grava o valor também na conta fixa: nos próximos meses ela já vem preenchida
+  (bom para o Game Pass; ruim para a luz, que muda todo mês). Mês e conta fixa são salvos no mesmo `SaveChanges`,
+  então mudam juntos ou nenhum muda.
 - Remover a despesa que preencheu a pendente faz ela **voltar a ficar pendente**: a pendência é calculada, não um estado
   guardado que poderia ficar inconsistente.
+
+## O nome do mês e o aluguel negativo
+
+- O mês leva o nome de **quando as despesas aconteceram**: em dezembro você fecha "Novembro" (`2026-11`), com a luz
+  e as compras de novembro. Os moradores pagam em dezembro e as contas são pagas com esse dinheiro.
+- O valor de alguém pode dar **negativo**: a pessoa gastou mais pela rep do que o próprio aluguel. A mensagem do
+  WhatsApp mostra "recebe R$ 50,00" e a rep devolve a diferença.
 
 ## Lendo o PDF do Itaú
 

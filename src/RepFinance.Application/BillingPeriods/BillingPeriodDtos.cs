@@ -87,7 +87,9 @@ public sealed record AddExpenseRequest(
     Guid? RecurringExpenseId = null);
 
 /// <summary>Body of the "fill pending bill" modal.</summary>
-public sealed record FillPendingExpenseRequest(decimal Amount, Guid? PaidByResidentId = null);
+/// <param name="SaveAsDefault">Also stores the amount on the recurring expense, so next months bring it filled
+/// (Game Pass: yes; electricity, which changes every month: no).</param>
+public sealed record FillPendingExpenseRequest(decimal Amount, Guid? PaidByResidentId = null, bool SaveAsDefault = false);
 
 public sealed record UpdateExpenseRequest(ExpenseCategory Category, string Description, decimal Amount, Guid? PaidByResidentId = null);
 
