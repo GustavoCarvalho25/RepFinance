@@ -138,6 +138,7 @@ house.MapSettlementEndpoints();
 house.MapHistoryEndpoints();
 house.MapPortalEndpoints();
 house.MapInviteCreation();
+house.MapMemberEndpoints();
 
 app.Run();
 
