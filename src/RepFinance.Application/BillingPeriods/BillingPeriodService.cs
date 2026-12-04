@@ -64,12 +64,11 @@ public sealed class BillingPeriodService(
         return BillingPeriodMapper.ToDto(period);
     }
 
-    /// <summary>Throws an open month away (e.g. it was opened before the recurring bills were registered).</summary>
+    /// <summary>Soft delete: the month disappears from the house's screens; a platform admin can bring it back.</summary>
     public async Task DeleteAsync(string month, CancellationToken cancellationToken = default)
     {
         var period = await FindAsync(month, cancellationToken);
-        period.EnsureCanBeDeleted();
-        billingPeriods.Remove(period);
+        period.Delete(currentUser.UserId ?? Guid.Empty, timeProvider.GetUtcNow());
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 

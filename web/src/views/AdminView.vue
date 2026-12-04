@@ -13,13 +13,13 @@ import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import { useConfirm } from 'primevue/useconfirm'
-import { adminApi, type AdminHouse, type AdminOverview, type AdminUser } from '../api/admin'
+import { adminApi, type AdminHouse, type AdminMonth, type AdminOverview, type AdminUser } from '../api/admin'
 import ColumnFilter from '../components/ColumnFilter.vue'
 import { useAction } from '../composables/useAction'
 import { useTableFilters } from '../composables/useTableFilters'
 import { useSession } from '../stores/session'
 import type { HouseRole } from '../types/api'
-import { formatDateTime, formatMonth } from '../utils/format'
+import { formatCurrency, formatDateTime, formatMonth, statusLabels as monthStatusLabels } from '../utils/format'
 
 /** Every account and every house of the platform: approvals, blocks, members. Platform admins only. */
 const session = useSession()
@@ -129,6 +129,38 @@ async function saveMember() {
   }
 }
 
+// ---------- months of a house (also the deleted ones) ----------
+
+const monthsDialog = ref(false)
+const monthsHouse = ref<AdminHouse | null>(null)
+const months = ref<AdminMonth[]>([])
+
+async function openMonths(house: AdminHouse) {
+  monthsHouse.value = house
+  months.value = (await run(() => adminApi.months(house.id))) ?? []
+  monthsDialog.value = true
+}
+
+async function restoreMonth(month: AdminMonth) {
+  const house = monthsHouse.value
+  if (!house) return
+  months.value = (await run(() => adminApi.restoreMonth(house.id, month.id), `${formatMonth(month.referenceMonth)} recuperado`)) ?? months.value
+}
+
+function eraseMonth(month: AdminMonth) {
+  const house = monthsHouse.value
+  if (!house) return
+  confirm.require({
+    header: `Apagar ${formatMonth(month.referenceMonth)} de vez`,
+    message: 'Despesas, pagamentos e valores deste mês serão apagados do banco. Não dá para desfazer.',
+    acceptProps: { label: 'Apagar de vez', severity: 'danger' },
+    rejectProps: { label: 'Cancelar', text: true },
+    accept: async () => {
+      months.value = (await run(() => adminApi.eraseMonth(house.id, month.id), `${formatMonth(month.referenceMonth)} apagado`)) ?? months.value
+    },
+  })
+}
+
 function removeMember(house: AdminHouse, userId: string, name: string) {
   confirm.require({
     header: `Tirar ${name} de ${house.name}`,
@@ -234,8 +266,9 @@ function removeMember(house: AdminHouse, userId: string, name: string) {
             <Column header="Último mês">
               <template #body="{ data }">{{ data.latestMonth ? formatMonth(data.latestMonth) : '—' }}</template>
             </Column>
-            <Column header-style="width: 14rem">
+            <Column header-style="width: 18rem">
               <template #body="{ data }">
+                <Button label="Meses" size="small" severity="secondary" text @click="openMonths(data)" />
                 <Button label="Adicionar pessoa" size="small" severity="secondary" text @click="addMember(data)" />
                 <Button label="Abrir" size="small" text @click="openHouse(data)" />
               </template>
@@ -244,6 +277,35 @@ function removeMember(house: AdminHouse, userId: string, name: string) {
         </TabPanel>
       </TabPanels>
     </Tabs>
+
+    <Dialog v-model:visible="monthsDialog" modal :header="monthsHouse ? `Meses de ${monthsHouse.name}` : 'Meses'" :style="{ width: 'min(46rem, 95vw)' }">
+      <p class="muted months-intro">Inclui os meses que os financeiros excluíram: eles somem das telas da casa até você recuperar.</p>
+      <DataTable :value="months" data-key="id" size="small" scrollable scroll-height="55vh">
+        <template #empty>Nenhum mês nesta casa.</template>
+        <Column header="Mês">
+          <template #body="{ data }">{{ formatMonth(data.referenceMonth) }}</template>
+        </Column>
+        <Column header="Situação">
+          <template #body="{ data }">
+            <Tag v-if="data.deletedAt" value="Excluído" severity="danger" />
+            <span v-else>{{ monthStatusLabels[data.status as AdminMonth['status']] }}</span>
+            <small v-if="data.deletedAt" class="muted deleted-note">{{ formatDateTime(data.deletedAt) }}{{ data.deletedBy ? `, por ${data.deletedBy}` : '' }}</small>
+          </template>
+        </Column>
+        <Column header="Moradores" class="col-money">
+          <template #body="{ data }">{{ data.residentCount }}</template>
+        </Column>
+        <Column header="Total" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.totalExpenses) }}</template>
+        </Column>
+        <Column header-style="width: 12rem">
+          <template #body="{ data }">
+            <Button v-if="data.deletedAt" label="Recuperar" size="small" text @click="restoreMonth(data)" />
+            <Button label="Apagar de vez" size="small" text severity="danger" @click="eraseMonth(data)" />
+          </template>
+        </Column>
+      </DataTable>
+    </Dialog>
 
     <Dialog v-model:visible="memberDialog" modal :header="memberHouse ? `Adicionar a ${memberHouse.name}` : 'Adicionar pessoa'" :style="{ width: '28rem' }">
       <form class="form-grid" @submit.prevent="saveMember">
@@ -319,6 +381,14 @@ function removeMember(house: AdminHouse, userId: string, name: string) {
 
 .admin-tag {
   margin-left: 0.35rem;
+}
+
+.months-intro {
+  margin-bottom: 0.75rem;
+}
+
+.deleted-note {
+  display: block;
 }
 
 .chip {

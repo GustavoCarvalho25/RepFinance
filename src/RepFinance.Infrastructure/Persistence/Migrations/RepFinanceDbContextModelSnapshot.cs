@@ -190,6 +190,12 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DeletedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("HouseId")
                         .HasColumnType("uuid");
 
@@ -237,7 +243,8 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                     b.HasIndex("HouseId");
 
                     b.HasIndex("HouseId", "ReferenceMonth")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
 
                     b.ToTable("BillingPeriods", (string)null);
                 });

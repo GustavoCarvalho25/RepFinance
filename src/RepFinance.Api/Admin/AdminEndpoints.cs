@@ -20,6 +20,9 @@ public sealed record AdminHouseDto(
     Guid Id, string Name, string Slug, DateTimeOffset CreatedAt, IReadOnlyList<AdminMemberDto> Members,
     int Residents, int Months, string? LatestMonth);
 
+/// <param name="DeletedAt">Set when a treasurer deleted the month (hidden from the house).</param>
+public sealed record AdminMonthDto(Guid Id, string ReferenceMonth, string Status, int ResidentCount, decimal TotalExpenses, DateTimeOffset? DeletedAt, string? DeletedBy);
+
 public sealed record AdminOverviewDto(int Houses, int Users, int PendingUsers, int BlockedUsers);
 
 public sealed record SetPlatformAdminRequest(bool IsPlatformAdmin);
@@ -75,6 +78,38 @@ internal static class AdminEndpoints
         admin.MapGet("/houses", async (RepFinanceDbContext db) => TypedResults.Ok(await HousesAsync(db)))
             .WithSummary("Every house with its members and how much it has been used");
 
+        // Months of a house, deleted ones included: the admin can bring them back or erase them for good
+        admin.MapGet("/houses/{houseId:guid}/months", async (Guid houseId, RepFinanceDbContext db, RequestContext context) =>
+                TypedResults.Ok(await MonthsAsync(db, context, houseId)))
+            .WithSummary("Every month of a house, also those its treasurers deleted");
+
+        admin.MapPost("/houses/{houseId:guid}/months/{monthId:guid}/restore", async (Guid houseId, Guid monthId, RepFinanceDbContext db, RequestContext context) =>
+            {
+                context.HouseId = houseId;
+                context.IncludeDeletedMonths = true;
+                var period = await db.BillingPeriods.FirstOrDefaultAsync(b => b.Id == monthId) ?? throw new NotFoundException("Mês não encontrado.");
+                if (await db.BillingPeriods.AnyAsync(b => b.ReferenceMonth == period.ReferenceMonth && b.DeletedAt == null && b.Id != monthId))
+                    throw new Domain.Exceptions.DomainException($"{period.ReferenceMonth} já existe de novo nesta casa: exclua o atual antes de recuperar este.");
+
+                period.Restore();
+                await db.SaveChangesAsync();
+                return TypedResults.Ok(await MonthsAsync(db, context, houseId));
+            })
+            .WithSummary("Brings back a month a treasurer deleted");
+
+        admin.MapDelete("/houses/{houseId:guid}/months/{monthId:guid}", async (Guid houseId, Guid monthId, RepFinanceDbContext db, RequestContext context) =>
+            {
+                context.HouseId = houseId;
+                context.IncludeDeletedMonths = true;
+                var period = await db.BillingPeriods.Include(b => b.Expenses).Include(b => b.Adjustments).Include(b => b.Payments)
+                    .FirstOrDefaultAsync(b => b.Id == monthId) ?? throw new NotFoundException("Mês não encontrado.");
+
+                db.BillingPeriods.Remove(period);
+                await db.SaveChangesAsync();
+                return TypedResults.Ok(await MonthsAsync(db, context, houseId));
+            })
+            .WithSummary("Erases a month for good (no way back)");
+
         admin.MapPost("/houses/{houseId:guid}/members", async (Guid houseId, AddMemberRequest request, RepFinanceDbContext db, UserManager<AppUser> users) =>
             {
                 var house = await db.Houses.FirstOrDefaultAsync(h => h.Id == houseId) ?? throw new NotFoundException($"House {houseId} was not found.");
@@ -97,6 +132,20 @@ internal static class AdminEndpoints
             .WithSummary("Takes someone out of a house (a house always keeps one treasurer)");
 
         return app;
+    }
+
+    private static async Task<List<AdminMonthDto>> MonthsAsync(RepFinanceDbContext db, RequestContext context, Guid houseId)
+    {
+        context.HouseId = houseId;
+        context.IncludeDeletedMonths = true;
+        var months = await db.BillingPeriods.AsNoTracking().Include(b => b.Expenses).OrderByDescending(b => b.ReferenceMonth).ToListAsync();
+        var deleters = months.Where(m => m.DeletedByUserId != null).Select(m => m.DeletedByUserId!.Value).Distinct().ToList();
+        var names = await db.Users.AsNoTracking().Where(u => deleters.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
+
+        return months.Select(m => new AdminMonthDto(
+                m.Id, m.ReferenceMonth.ToString(), m.Status.ToString(), m.Occupancies.Count, m.TotalExpenses.Amount, m.DeletedAt,
+                m.DeletedByUserId is { } by ? names.GetValueOrDefault(by) : null))
+            .ToList();
     }
 
     private static async Task<IResult> SetStatusAsync(RepFinanceDbContext db, ICurrentUser me, Guid userId, UserStatus status)
