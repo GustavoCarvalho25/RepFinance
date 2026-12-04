@@ -177,7 +177,16 @@ public sealed class BillingPeriodService(
         ChangeAsync(
             month,
             period => period.ChangeSettings(new BillingSettings(
-                Percentage.FromPercent(request.SharedAreaPercent), new Money(request.KittyPerResident))),
+                Percentage.FromPercent(request.SharedAreaPercent),
+                new Money(request.KittyPerResident),
+                request.RentRule ?? period.Settings.RentRule,
+                request.BillsRule ?? period.Settings.BillsRule)),
+            cancellationToken);
+
+    public Task<BillingPeriodDto> SetOccupancySplitAsync(string month, Guid residentId, OccupancySplitRequest request, CancellationToken cancellationToken = default) =>
+        ChangeAsync(
+            month,
+            period => period.SetOccupancySplit(residentId, request.FixedAmount is { } amount ? new Money(amount) : null, request.Weight),
             cancellationToken);
 
     public Task<BillingPeriodDto> PublishAsync(string month, CancellationToken cancellationToken = default) =>
@@ -205,7 +214,7 @@ public sealed class BillingPeriodService(
 
             // People who moved out (inactive) are not carried over. The room's CURRENT score is used.
             if (resident is { IsActive: true } && room is not null)
-                period.AssignResident(resident, room);
+                period.AssignResident(resident, room, occupancy.FixedAmount, occupancy.Weight);
         }
     }
 

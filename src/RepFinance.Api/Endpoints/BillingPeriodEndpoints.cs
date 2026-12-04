@@ -43,6 +43,10 @@ internal static class BillingPeriodEndpoints
                 TypedResults.Ok(await service.AssignResidentAsync(month, request, ct)))
             .WithSummary("Puts a resident in a room for this month");
 
+        group.MapPut("/{month}/occupancies/{residentId:guid}/split", async (string month, Guid residentId, OccupancySplitRequest request, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.SetOccupancySplitAsync(month, residentId, request, ct)))
+            .WithSummary("A resident's fixed rent and/or weight for this month");
+
         group.MapDelete("/{month}/occupancies/{residentId:guid}", async (string month, Guid residentId, BillingPeriodService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.UnassignResidentAsync(month, residentId, ct)))
             .WithSummary("Removes a resident from this month");
