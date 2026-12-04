@@ -35,11 +35,58 @@ public class SpreadsheetHistoryParserTests
         var august = history.Months.Single(m => m.Month == new ReferenceMonth(2026, 8));
         august.Expenses.Should().BeEquivalentTo([new ParsedLine("Rep", "Luz", 300m), new ParsedLine("Beto", "Compras", 25.50m)]);
         history.Warnings.Should().Contain(w => w.Contains("GASTOS abril"));
+        august.Fines.Should().ContainSingle().Which.Should().Be(new ParsedLine("Ana", "Multa", 5m));
 
         // The latest block has no payments yet: it follows the block before it and stays open
         var september = history.Months.Single(m => m.Month == new ReferenceMonth(2026, 9));
         september.Residents.Should().BeEmpty();
         september.Expenses.Should().ContainSingle(e => e.What == "Agua" && e.Amount == 200m);
+    }
+
+    [Fact]
+    public void Tab1_LikeTheRealSheet_WrongLabelsAndAmountsTenApart_StillLandInTheRightMonths()
+    {
+        // Arrange: Jan…Aug 2026 in tab 4. In tab 1 the blocks of February and March are labelled "ABRIL" and "Maio",
+        // March's rent lines are R$ 10 below tab 4, and the last block (September) has no payments yet.
+        string[] names = ["Ana", "Beto", "Caio", "Duda"];
+        decimal Share(int month, int person) => 400m + (month * 37.31m) + (person * 11.07m);
+
+        var header = new List<string> { "Moradores" };
+        header.AddRange(["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro"]);
+        var tab4Rows = new List<IReadOnlyList<SpreadsheetCell>> { Row(header.ToArray()) };
+        for (var p = 0; p < names.Length; p++)
+        {
+            var cells = new List<SpreadsheetCell> { new(names[p], null) };
+            for (var month = 1; month <= 8; month++)
+                cells.Add(Number(Share(month, p)));
+            tab4Rows.Add(cells);
+        }
+
+        string[] labels = ["Janeiro", "ABRIL", "Maio", "abril", "maio", "junho", "julho", "agosto", "Setembro"];
+        var tab1Rows = new List<IReadOnlyList<SpreadsheetCell>> { Row("", "Data", "Quem", "O que", "Valor") };
+        for (var block = 0; block < labels.Length; block++)
+        {
+            var month = block + 1;
+            tab1Rows.Add(Row("", $"GASTOS {labels[block]}"));
+            tab1Rows.Add([SpreadsheetCell.Empty, SpreadsheetCell.Empty, new("Rep", null), new($"Conta {month}", null), Number(-100m * month)]);
+            if (month > 8) continue; // September: not paid yet
+            for (var p = 0; p < names.Length; p++)
+            {
+                var amount = Share(month, p) - (month == 3 ? 10m : 0m);
+                tab1Rows.Add([SpreadsheetCell.Empty, SpreadsheetCell.Empty, new(names[p], null), new("Aluguel", null), Number(amount)]);
+            }
+        }
+
+        // Act
+        var history = SpreadsheetHistoryParser.Parse(
+            [new SpreadsheetSheet("4. Controle", tab4Rows), new SpreadsheetSheet("1. Fluxo de Caixa", tab1Rows)],
+            December2026);
+
+        // Assert: each block's bill in its own month, and only September is without payments
+        for (var month = 1; month <= 9; month++)
+            history.Months.Single(m => m.Month == new ReferenceMonth(2026, month)).Expenses.Should().ContainSingle(e => e.What == $"Conta {month}");
+
+        history.Months.Where(m => m.Residents.Count == 0).Select(m => m.Month).Should().Equal(new ReferenceMonth(2026, 9));
     }
 
     [Fact]
@@ -66,6 +113,8 @@ public class SpreadsheetHistoryParserTests
             .Months.Single().Residents.Single().Amount.Should().Be(expected);
 
     private static IReadOnlyList<SpreadsheetCell> Row(params string[] cells) => cells.Select(c => new SpreadsheetCell(c, null)).ToList();
+
+    private static SpreadsheetCell Number(decimal value) => new(value.ToString(System.Globalization.CultureInfo.InvariantCulture), value);
 }
 
 /// <summary>Builds the two tabs used by the parser and API tests.</summary>
@@ -96,6 +145,7 @@ internal static class FakeSheets
         Mixed("", "", "Ana", "Aluguel", 510.10m),
         Mixed("", "", "Beto", "Aluguel", 480.20m),
         Mixed("", "", "Caio", "Aluguel", 470.30m),
+        Mixed("", "", "Ana", "Multa", 5m),
         Text("", "GASTOS Setembro"),
         Mixed("", "", "Rep", "Agua", -200m),
         Mixed("", "", "Ana", "Compras", -15m),

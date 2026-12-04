@@ -235,96 +235,132 @@ public static class SpreadsheetHistoryParser
         for (var i = 0; i < blocks.Count; i++)
         {
             if (dated[i].Month != blocks[i].Month)
-                warnings.Add($"Aba 1: o bloco \"{blocks[i].Label}\" (o {i + 1}º) entrou como {dated[i]}, porque os aluguéis pagos nele batem com esse mês na aba 4.");
+                warnings.Add($"Aba 1: o bloco \"{blocks[i].Label}\" (o {i + 1}º) entrou como {dated[i]}, porque os aluguéis pagos nele batem com esse mês da aba 4.");
 
             foreach (var line in blocks[i].Lines.Where(l => l.Amount < 0m))
                 monthOf(dated[i]).Expenses.Add(line with { Amount = -line.Amount });
-            // Positive lines are the residents' rent; what each one paid comes from tab 4.
+
+            // Positive lines are each one's rent (tab 4 has the same values) and fines ("Multa"), which tab 4 does not have.
+            foreach (var line in blocks[i].Lines.Where(l => l.Amount > 0m && Normalize(l.What).Contains("MULTA", StringComparison.Ordinal)))
+                monthOf(dated[i]).Fines.Add(line);
         }
 
         return (dated.Min()!, dated.Max()!);
     }
 
     /// <summary>
-    /// Gives each block its month. The labels have typos (two blocks called "abril" in a row), so the main clue is
-    /// the money: the rent lines of a block are what each resident paid for that month, which tab 4 also has.
-    /// A block matches the month that shares the most of those amounts (at least 3). Blocks without enough
-    /// matches (e.g. the latest one, not paid yet) follow the block before them, or their label when they are first.
+    /// Gives each block its month. Labels have typos (in 2026 "ABRIL" and "Maio" are really February and March), so
+    /// the main clue is the money: the rent lines of a block are what each resident paid for that month, which tab 4
+    /// also has (sometimes R$ 10 apart, when the kitty went into one tab and not the other).
+    ///
+    /// Blocks are in chronological order, so months must strictly increase along them. Among all such assignments,
+    /// the one with the most matches wins (dynamic programming, like aligning two sequences). Small bonuses keep
+    /// blocks without matches right after the previous one and break ties in favour of the label.
     /// </summary>
     private static ReferenceMonth[] DateBlocks(
         List<(int Month, List<ParsedLine> Lines)> blocks,
         ReferenceMonth currentMonth,
         IReadOnlyDictionary<ReferenceMonth, ParsedMonth> paidByMonth)
     {
-        var dated = new ReferenceMonth?[blocks.Count];
-        var taken = new HashSet<ReferenceMonth>();
+        var withPayments = paidByMonth.Values.Where(m => m.Residents.Count > 0).ToList();
+        if (withPayments.Count == 0)
+            return Enumerable.Range(0, blocks.Count).Select(i => FromLabel(blocks, i, currentMonth)).ToArray();
 
-        var candidates = blocks
-            .Select((block, index) => (Index: index, Match: BestMatch(block.Lines, paidByMonth)))
-            .Where(x => x.Match is not null)
-            .OrderByDescending(x => x.Match!.Value.Score);
+        var first = withPayments.Min(m => m.Month)!;
+        var labelFirst = FromLabel(blocks, 0, currentMonth);
+        var start = labelFirst.CompareTo(first) < 0 ? labelFirst : first;
+        var months = new List<ReferenceMonth>();
+        for (var month = start; month.CompareTo(currentMonth) <= 0; month = month.AddMonths(1))
+            months.Add(month);
 
-        foreach (var (index, match) in candidates)
+        const double Consecutive = 0.5, LabelMatch = 0.25;
+        int blockCount = blocks.Count, monthCount = months.Count;
+        var best = new double[blockCount, monthCount];
+        var from = new int[blockCount, monthCount];
+
+        for (var i = 0; i < blockCount; i++)
         {
-            if (taken.Add(match!.Value.Month))
-                dated[index] = match.Value.Month;
-        }
-
-        for (var i = 0; i < blocks.Count; i++)
-        {
-            if (dated[i] is not null)
-                continue;
-
-            var previous = i > 0 ? dated[i - 1] : null;
-            var guess = previous?.AddMonths(1) ?? FromLabel(i);
-            while (!taken.Add(guess))
-                guess = guess.AddMonths(1);
-            dated[i] = guess;
-        }
-
-        return dated.Select(d => d!).ToArray();
-
-        ReferenceMonth FromLabel(int index)
-        {
-            // Walk back from the newest block using labels only (no tab 4 to compare with)
-            var month = LatestNotAfter(blocks[^1].Month, currentMonth);
-            for (var j = blocks.Count - 2; j >= index; j--)
-                month = new ReferenceMonth(blocks[j].Month < month.Month ? month.Year : month.Year - 1, blocks[j].Month);
-            return month;
-        }
-    }
-
-    private static (ReferenceMonth Month, int Score)? BestMatch(List<ParsedLine> lines, IReadOnlyDictionary<ReferenceMonth, ParsedMonth> paidByMonth)
-    {
-        var paid = lines.Where(l => l.Amount > 0m).Select(l => l.Amount).ToList();
-        if (paid.Count < 3)
-            return null;
-
-        var best = paidByMonth.Values
-            .Where(m => m.Residents.Count > 0)
-            .Select(m => (m.Month, Score: CountCommon(paid, m.Residents.Select(r => r.Amount).ToList())))
-            .OrderByDescending(x => x.Score)
-            .ThenByDescending(x => x.Month)
-            .FirstOrDefault();
-
-        return best.Score >= 3 ? best : null;
-    }
-
-    /// <summary>How many amounts appear in both lists (each amount used once).</summary>
-    private static int CountCommon(List<decimal> first, List<decimal> second)
-    {
-        var remaining = second.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
-        var count = 0;
-        foreach (var amount in first)
-        {
-            if (remaining.TryGetValue(amount, out var left) && left > 0)
+            for (var j = 0; j < monthCount; j++)
             {
-                remaining[amount] = left - 1;
-                count++;
+                best[i, j] = double.NegativeInfinity;
+                if (j < i) continue; // not enough earlier months for the earlier blocks
+
+                var gain = Score(blocks[i].Lines, paidByMonth.GetValueOrDefault(months[j]))
+                    + (months[j].Month == blocks[i].Month ? LabelMatch : 0);
+
+                if (i == 0)
+                {
+                    best[i, j] = gain;
+                    from[i, j] = -1;
+                    continue;
+                }
+
+                for (var k = i - 1; k < j; k++)
+                {
+                    if (double.IsNegativeInfinity(best[i - 1, k])) continue;
+                    var total = best[i - 1, k] + gain + (k == j - 1 ? Consecutive : 0);
+                    if (total > best[i, j])
+                    {
+                        best[i, j] = total;
+                        from[i, j] = k;
+                    }
+                }
             }
         }
 
-        return count;
+        // The last block: best total; on ties, the earliest month (a block without payments sits right after the previous one)
+        var last = Enumerable.Range(0, monthCount).Aggregate((x, y) => best[blockCount - 1, y] > best[blockCount - 1, x] ? y : x);
+        var dated = new ReferenceMonth[blockCount];
+        for (int i = blockCount - 1, j = last; i >= 0; j = from[i, j], i--)
+            dated[i] = months[j];
+
+        return dated;
+    }
+
+    /// <summary>
+    /// How well a block's rent lines fit a month of tab 4: same person (by name) with the same amount counts 1, at most
+    /// R$ 10 apart counts 0.6 (neighbouring months are often close, so exact wins); an exactly equal amount under another
+    /// name (a different nickname) counts 0.5.
+    /// </summary>
+    private static double Score(List<ParsedLine> lines, ParsedMonth? month)
+    {
+        if (month is null || month.Residents.Count == 0)
+            return 0;
+
+        var rent = lines.Where(l => l.Amount > 0m && !Normalize(l.What).Contains("MULTA", StringComparison.Ordinal)).ToList();
+        var remaining = month.Residents.ToList();
+        double score = 0;
+
+        foreach (var line in rent.ToList())
+        {
+            var same = remaining
+                .Where(r => Normalize(r.Name) == Normalize(line.Who) && Math.Abs(r.Amount - line.Amount) <= 10m)
+                .OrderBy(r => Math.Abs(r.Amount - line.Amount))
+                .FirstOrDefault();
+            if (same is null) continue;
+            score += same.Amount == line.Amount ? 1 : 0.6;
+            remaining.Remove(same);
+            rent.Remove(line);
+        }
+
+        foreach (var line in rent)
+        {
+            var equal = remaining.FirstOrDefault(r => r.Amount == line.Amount);
+            if (equal is null) continue;
+            score += 0.5;
+            remaining.Remove(equal);
+        }
+
+        return score;
+    }
+
+    /// <summary>Dating by labels only (no tab 4 to compare with): walk back from the newest block.</summary>
+    private static ReferenceMonth FromLabel(List<(int Month, List<ParsedLine> Lines)> blocks, int index, ReferenceMonth currentMonth)
+    {
+        var month = LatestNotAfter(blocks[^1].Month, currentMonth);
+        for (var j = blocks.Count - 2; j >= index; j--)
+            month = new ReferenceMonth(blocks[j].Month < month.Month ? month.Year : month.Year - 1, blocks[j].Month);
+        return month;
     }
 
     // ---------- helpers ----------
@@ -378,7 +414,12 @@ public sealed record ParsedRoom(string Name, decimal Score, int Capacity);
 public sealed record ParsedOccupant(string Name, string Room);
 
 /// <summary>One month in system terms (named after its expenses).</summary>
-public sealed record ParsedMonth(ReferenceMonth Month, List<ParsedAmount> Residents, List<ParsedLine> Expenses);
+/// <param name="Residents">Each one's share of the expenses (tab 4): before kitty, fines and discounts.</param>
+public sealed record ParsedMonth(ReferenceMonth Month, List<ParsedAmount> Residents, List<ParsedLine> Expenses)
+{
+    /// <summary>"Multa" lines of tab 1 (positive): charged on top of the share.</summary>
+    public List<ParsedLine> Fines { get; } = new();
+}
 
 /// <param name="Name">As written in the spreadsheet (nicknames vary: they are mapped to residents on import).</param>
 public sealed record ParsedAmount(string Name, decimal Amount);
