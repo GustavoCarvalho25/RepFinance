@@ -1,0 +1,23 @@
+# Build context: repository root
+#   docker build -f src/RepFinance.Api/Dockerfile -t repfinance-api .
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# Copy only project files first so "restore" is cached between builds
+COPY Directory.Build.props Directory.Packages.props ./
+COPY src/RepFinance.Domain/RepFinance.Domain.csproj src/RepFinance.Domain/
+COPY src/RepFinance.Api/RepFinance.Api.csproj src/RepFinance.Api/
+RUN dotnet restore src/RepFinance.Api/RepFinance.Api.csproj
+
+COPY src/ src/
+RUN dotnet publish src/RepFinance.Api/RepFinance.Api.csproj -c Release -o /app/publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+# Render injects PORT; ASP.NET Core reads ASPNETCORE_HTTP_PORTS
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+COPY --from=build /app/publish .
+USER $APP_UID
+ENTRYPOINT ["dotnet", "RepFinance.Api.dll"]

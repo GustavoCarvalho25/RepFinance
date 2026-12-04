@@ -1,0 +1,20 @@
+# Local development database. Production uses Neon (managed Postgres).
+services:
+  postgres:
+    image: postgres:17
+    container_name: repfinance-postgres
+    environment:
+      POSTGRES_USER: repfinance
+      POSTGRES_PASSWORD: repfinance
+      POSTGRES_DB: repfinance
+    ports:
+      - "5432:5432"
+    volumes:
+      - repfinance-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U repfinance"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  repfinance-data:

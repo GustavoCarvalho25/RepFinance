@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The domain has no infrastructure dependencies: no EF Core, no ASP.NET, no test packages. -->
+  <ItemGroup>
+    <PackageReference Include="Ardalis.GuardClauses" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RepFinance.Domain.Tests" />
+  </ItemGroup>
+
+</Project>
