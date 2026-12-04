@@ -32,6 +32,26 @@ public class SettlementTests
     }
 
     [Fact]
+    public void PurchasesPaidByResidents_AreNotBillsToPay()
+    {
+        // Arrange: Tonny bought groceries himself (discounted from his rent)
+        var period = new BillingPeriod(new ReferenceMonth(2026, 11), BillingSettings.Default);
+        AssignBoth(period);
+        var rent = period.AddExpense(ExpenseCategory.Rent, "Aluguel", new Money(1000m));
+        period.AddExpense(ExpenseCategory.Groceries, "Mercado", new Money(50m), paidByResidentId: _tonny.Id);
+        period.Publish(Now);
+
+        // Act
+        period.RecordPayment(_oscar.Id, period.BalanceOf(_oscar.Id), Today);
+        period.RecordPayment(_tonny.Id, period.BalanceOf(_tonny.Id), Today);
+        period.MarkExpenseAsPaid(rent.Id, Today);
+        period.Close();
+
+        // Assert
+        period.Status.Should().Be(BillingPeriodStatus.Closed);
+    }
+
+    [Fact]
     public void Close_WhenSomeoneHasNotPaid_ShouldSayWho()
     {
         var (period, rent) = PublishedPeriod();
