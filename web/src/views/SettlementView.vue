@@ -49,7 +49,8 @@ onMounted(async () => {
 watch(() => props.month, (value) => showMonth(value))
 
 async function showMonth(requested?: string) {
-  const target = requested ?? latest('Published')?.referenceMonth ?? settleable.value[0]?.referenceMonth
+  // "||": the router gives an empty string (not undefined) for the optional :month when it is missing
+  const target = requested || latest('Published')?.referenceMonth || settleable.value[0]?.referenceMonth
   statementRead.value = false
   if (!target) {
     settlement.value = null
@@ -112,14 +113,65 @@ async function applySuggestions() {
 // ---------- manual payments ----------
 
 const paymentDialog = ref(false)
-const paymentFor = ref<ResidentSettlement | null>(null)
+const paymentForId = ref<string | null>(null)
+/** Always the latest data of the resident in the dialog (it changes when a payment is added or removed). */
+const paymentFor = computed(() => settlement.value?.residents.find((r) => r.residentId === paymentForId.value) ?? null)
 const paymentForm = ref<{ amount: number | null; paidOn: Date; note: string }>({ amount: null, paidOn: new Date(), note: '' })
 
 function openPayment(resident: ResidentSettlement) {
-  paymentFor.value = resident
-  paymentForm.value = { amount: resident.balance, paidOn: new Date(), note: '' }
+  paymentForId.value = resident.residentId
+  paymentForm.value = { amount: resident.balance || null, paidOn: new Date(), note: '' }
   paymentDialog.value = true
 }
+
+// ---------- approve everything ----------
+
+/**
+ * "Marcar tudo como pago": every resident with something left is settled and every bill gets paid.
+ * Uses the statement line when there is a ticked suggestion; otherwise today's date, without a statement line.
+ * Exceptions are fixed afterwards in each resident's detail.
+ */
+function approveAll() {
+  const s = settlement.value
+  if (!s) return
+
+  const payments: PaymentInput[] = s.residents
+    .filter((r) => r.balance !== 0)
+    .map((r) =>
+      r.suggestion && acceptedResidents.value[r.residentId]
+        ? { residentId: r.residentId, amount: r.balance > 0 ? r.suggestion.amount : -r.suggestion.amount, paidOn: r.suggestion.date, externalReference: r.suggestion.reference }
+        : { residentId: r.residentId, amount: r.balance, paidOn: todayIso(), note: 'Confirmado em lote' },
+    )
+
+  const paidBills: PaidBillInput[] = s.bills
+    .filter((b) => !b.paidOn)
+    .map((b) =>
+      b.suggestion && acceptedBills.value[b.expenseId]
+        ? { expenseId: b.expenseId, paidOn: b.suggestion.date, paymentReference: b.suggestion.reference }
+        : { expenseId: b.expenseId, paidOn: todayIso() },
+    )
+
+  if (payments.length + paidBills.length === 0) return
+
+  confirm.require({
+    header: 'Marcar tudo como pago',
+    message: `${payments.length} morador(es) ficam quitados e ${paidBills.length} conta(s) ficam pagas, com a data de hoje (ou a do extrato, nas sugestões marcadas). Depois dá para ajustar qualquer um clicando na linha.`,
+    acceptProps: { label: 'Marcar tudo' },
+    rejectProps: { label: 'Cancelar', text: true },
+    accept: async () => {
+      const updated = await run(() => settlementApi.apply(month.value, payments, paidBills), 'Tudo marcado como pago')
+      if (updated) {
+        acceptedResidents.value = {}
+        acceptedBills.value = {}
+        show(updated)
+      }
+    },
+  })
+}
+
+const pendingCount = computed(
+  () => (settlement.value?.residents.filter((r) => r.balance !== 0).length ?? 0) + (settlement.value?.bills.filter((b) => !b.paidOn).length ?? 0),
+)
 
 async function savePayment() {
   const resident = paymentFor.value
@@ -305,7 +357,13 @@ const lineRows = computed(() =>
         <span class="muted">linhas ignoradas por regra</span>
       </div>
       <div class="actions push">
-        <Button v-if="acceptedCount > 0" :label="`Confirmar ${acceptedCount} sugestão(ões)`" icon="pi pi-check" @click="applySuggestions" />
+        <Button v-if="acceptedCount > 0" :label="`Confirmar ${acceptedCount} sugestão(ões)`" icon="pi pi-check" severity="secondary" @click="applySuggestions" />
+        <Button
+          v-if="settlement.status === 'Published' && pendingCount > 0"
+          label="Marcar tudo como pago"
+          icon="pi pi-check-circle"
+          @click="approveAll"
+        />
         <Button v-if="settlement.status === 'Published'" label="Fechar o mês" icon="pi pi-lock" :severity="settlement.isSettled ? undefined : 'secondary'" :disabled="!settlement.isSettled" @click="close" />
         <Button v-if="settlement.status === 'Closed'" label="Reabrir conferência" severity="secondary" text @click="reopen" />
       </div>
@@ -313,7 +371,16 @@ const lineRows = computed(() =>
 
     <section class="panel">
       <div class="panel-header"><h2>Moradores</h2></div>
-      <DataTable :value="residentRows" data-key="residentId" size="small" v-model:filters="residentFilters" filter-display="row">
+      <DataTable
+        :value="residentRows"
+        data-key="residentId"
+        size="small"
+        row-hover
+        class="clickable"
+        v-model:filters="residentFilters"
+        filter-display="row"
+        @row-click="(e) => openPayment(e.data as ResidentSettlement)"
+      >
         <Column field="residentName" header="Morador" filter-field="residentName" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
         </Column>
@@ -328,7 +395,7 @@ const lineRows = computed(() =>
             <span v-for="payment in data.payments" :key="payment.id" class="chip">
               <span class="money">{{ formatCurrency(payment.amount) }}</span>
               <span class="muted">{{ formatDate(payment.paidOn) }}</span>
-              <button v-if="settlement.status === 'Published'" type="button" class="chip-remove" :aria-label="`Remover pagamento de ${data.residentName}`" @click="removePayment(data, payment.id)">
+              <button v-if="settlement.status === 'Published'" type="button" class="chip-remove" :aria-label="`Remover pagamento de ${data.residentName}`" @click.stop="removePayment(data, payment.id)">
                 <i class="pi pi-times" aria-hidden="true" />
               </button>
             </span>
@@ -345,7 +412,7 @@ const lineRows = computed(() =>
         <Column header="No extrato" filter-field="_suggestion" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
-            <label v-if="data.suggestion" class="suggestion">
+            <label v-if="data.suggestion" class="suggestion" @click.stop>
               <Checkbox v-model="acceptedResidents[data.residentId]" binary />
               <span>
                 {{ formatDate(data.suggestion.date) }} {{ data.suggestion.description }}
@@ -356,7 +423,7 @@ const lineRows = computed(() =>
         </Column>
         <Column header-style="width: 9rem">
           <template #body="{ data }">
-            <Button v-if="data.balance !== 0 && settlement.status === 'Published'" label="Registrar" size="small" text @click="openPayment(data)" />
+            <Button v-if="settlement.status === 'Published'" :label="data.balance !== 0 ? 'Registrar' : 'Detalhe'" size="small" text @click.stop="openPayment(data)" />
           </template>
         </Column>
       </DataTable>
@@ -446,9 +513,37 @@ const lineRows = computed(() =>
       </DataTable>
     </section>
 
-    <Dialog v-model:visible="paymentDialog" modal :header="paymentFor ? `Pagamento de ${paymentFor.residentName}` : 'Pagamento'" :style="{ width: '26rem' }">
-      <form class="form-grid" @submit.prevent="savePayment">
-        <p class="muted">Para pagamentos fora do extrato (dinheiro, outra conta). Valor negativo é um reembolso da rep.</p>
+    <Dialog v-model:visible="paymentDialog" modal :header="paymentFor ? paymentFor.residentName : 'Pagamento'" :style="{ width: '30rem' }">
+      <div v-if="paymentFor" class="detail">
+        <dl class="totals first">
+          <div><dt>Valor do mês</dt><dd>{{ formatCurrency(paymentFor.amountDue) }}</dd></div>
+          <div><dt>Pago</dt><dd class="is-paid">{{ formatCurrency(paymentFor.paid) }}</dd></div>
+          <div>
+            <dt>Falta</dt>
+            <dd :class="balanceClass(paymentFor.balance)">{{ paymentFor.balance === 0 ? 'quitado' : formatCurrency(paymentFor.balance) }}</dd>
+          </div>
+        </dl>
+        <ul v-if="paymentFor.payments.length" class="payments">
+          <li v-for="payment in paymentFor.payments" :key="payment.id">
+            <span class="money">{{ formatCurrency(payment.amount) }}</span>
+            <span class="muted">{{ formatDate(payment.paidOn) }}{{ payment.note ? `, ${payment.note}` : '' }}{{ payment.externalReference ? ', pelo extrato' : '' }}</span>
+            <Button
+              v-if="settlement.status === 'Published'"
+              icon="pi pi-trash"
+              text
+              rounded
+              severity="secondary"
+              size="small"
+              aria-label="Remover pagamento"
+              @click="removePayment(paymentFor, payment.id)"
+            />
+          </li>
+        </ul>
+        <p v-else class="muted">Nenhum pagamento registrado.</p>
+      </div>
+      <form v-if="settlement.status === 'Published'" class="form-grid" @submit.prevent="savePayment">
+        <h3>Registrar pagamento</h3>
+        <p class="muted">Para pagamentos fora do extrato (dinheiro, outra conta) ou para corrigir um valor. Valor negativo é um reembolso da rep.</p>
         <div class="field">
           <label for="payment-amount">Valor</label>
           <InputNumber v-model="paymentForm.amount" input-id="payment-amount" mode="currency" currency="BRL" locale="pt-BR" />
@@ -463,8 +558,8 @@ const lineRows = computed(() =>
         </div>
       </form>
       <template #footer>
-        <Button label="Cancelar" text @click="paymentDialog = false" />
-        <Button label="Registrar pagamento" :disabled="!paymentForm.amount" :loading="busy" @click="savePayment" />
+        <Button label="Fechar" text @click="paymentDialog = false" />
+        <Button v-if="settlement.status === 'Published'" label="Registrar pagamento" :disabled="!paymentForm.amount" :loading="busy" @click="savePayment" />
       </template>
     </Dialog>
 
@@ -540,6 +635,35 @@ const lineRows = computed(() =>
 
 .chip-remove:hover {
   color: var(--owing);
+}
+
+.clickable :deep(tbody tr) {
+  cursor: pointer;
+}
+
+.payments {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.25rem;
+}
+
+.payments li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.payments li .muted {
+  flex: 1;
+  font-size: 0.9rem;
+}
+
+.totals.first {
+  margin: 0 0 1rem;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .suggestion {
