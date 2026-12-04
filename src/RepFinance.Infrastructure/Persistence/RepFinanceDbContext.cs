@@ -42,6 +42,8 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
     /// <summary>Read by the query filters every time a query runs (EF turns it into a SQL parameter).</summary>
     private Guid CurrentHouseId => currentHouse?.HouseId ?? Guid.Empty;
 
+    private bool IncludeDeletedMonths => currentHouse?.IncludeDeletedMonths ?? false;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder); // Identity tables
@@ -65,7 +67,9 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
 
         modelBuilder.Entity<Resident>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
         modelBuilder.Entity<Room>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
-        modelBuilder.Entity<BillingPeriod>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
+        // Months deleted by a treasurer (soft delete) are hidden too, except on the platform admin's screen
+        modelBuilder.Entity<BillingPeriod>().HasQueryFilter(e =>
+            EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId && (e.DeletedAt == null || IncludeDeletedMonths));
         modelBuilder.Entity<RecurringExpense>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
         modelBuilder.Entity<ImportRule>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);
         modelBuilder.Entity<ResidentPurchase>().HasQueryFilter(e => EF.Property<Guid>(e, HouseIdColumn) == CurrentHouseId);

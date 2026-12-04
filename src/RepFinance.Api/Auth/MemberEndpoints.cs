@@ -12,6 +12,9 @@ public sealed record HouseMemberDto(Guid UserId, string Name, string Email, stri
 /// <param name="UserId">An account that is a member of the house; null takes the link away.</param>
 public sealed record LinkAccountRequest(Guid? UserId);
 
+/// <param name="IsTreasurer">True hands the treasurer role to this person; false takes it (resident if linked, guest otherwise).</param>
+public sealed record SetTreasurerRequest(bool IsTreasurer);
+
 /// <summary>
 /// Who has access to the house, and which resident each account is. A treasurer links accounts to the residents
 /// already registered (including themselves: a treasurer can also live in the house and use the portal).
@@ -24,6 +27,23 @@ internal static class MemberEndpoints
                 TypedResults.Ok(await MembersAsync(db, currentHouse.HouseId!.Value)))
             .WithTags("Members")
             .WithSummary("The accounts with access to this house and the resident each one is");
+
+        // Passing the baton: any treasurer makes someone else treasurer, or steps down while another one remains
+        house.MapPut("/members/{userId:guid}/treasurer", async (Guid userId, SetTreasurerRequest request, RepFinanceDbContext db, ICurrentHouse currentHouse) =>
+            {
+                var houseId = currentHouse.HouseId!.Value;
+                var house = await db.Houses.FirstAsync(h => h.Id == houseId);
+                if (house.RoleOf(userId) is null)
+                    throw new NotFoundException("Essa pessoa não tem acesso a esta casa.");
+
+                var isResident = await db.Residents.AnyAsync(r => r.UserId == userId);
+                house.ChangeRole(userId, request.IsTreasurer ? HouseRole.Treasurer : isResident ? HouseRole.Resident : HouseRole.Guest);
+
+                await db.SaveChangesAsync();
+                return TypedResults.Ok(await MembersAsync(db, houseId));
+            })
+            .WithTags("Members")
+            .WithSummary("Makes someone treasurer, or takes the role (a house always keeps at least one treasurer)");
 
         house.MapPut("/residents/{residentId:guid}/account", async (Guid residentId, LinkAccountRequest request, RepFinanceDbContext db, ICurrentHouse currentHouse) =>
             {

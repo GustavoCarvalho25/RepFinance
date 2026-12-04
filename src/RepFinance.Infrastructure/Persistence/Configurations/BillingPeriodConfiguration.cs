@@ -15,7 +15,8 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
         builder.Property(b => b.Id).ValueGeneratedNever();
 
         builder.Property(b => b.ReferenceMonth).IsRequired();
-        builder.HasIndex(RepFinanceDbContext.HouseIdColumn, nameof(BillingPeriod.ReferenceMonth)).IsUnique(); // one billing period per month, per house
+        // One billing period per month, per house; a deleted month does not block opening it again
+        builder.HasIndex(RepFinanceDbContext.HouseIdColumn, nameof(BillingPeriod.ReferenceMonth)).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
 
         builder.Property(b => b.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(b => b.PublishedAt);

@@ -34,6 +34,10 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     public BillingSettings Settings { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
 
+    /// <summary>Soft delete: set when a treasurer deletes the month (hidden from the house, kept for the admin).</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
+    public Guid? DeletedByUserId { get; private set; }
+
     /// <summary>Came from the old spreadsheet: amounts were recorded, not calculated, so it can never be recalculated.</summary>
     public bool IsImported { get; private set; }
 
@@ -256,13 +260,21 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     }
 
     /// <summary>
-    /// A month can be thrown away only while it is open (nothing was published or paid yet), e.g. to open it again
-    /// after registering the recurring bills.
+    /// "Excluir mês" is a soft delete: the month disappears from every screen of the house, but nothing is erased.
+    /// A platform admin still sees it (with its status) and can bring it back or erase it for good.
     /// </summary>
-    public void EnsureCanBeDeleted()
+    public void Delete(Guid deletedByUserId, DateTimeOffset deletedAt)
     {
-        if (Status != BillingPeriodStatus.Open || _payments.Count > 0)
-            throw new DomainException($"Billing period {ReferenceMonth} is {Status}: only an open month can be deleted. Reopen it first.");
+        if (DeletedAt is not null)
+            throw new DomainException($"{ReferenceMonth} was already deleted.");
+        DeletedAt = deletedAt;
+        DeletedByUserId = deletedByUserId;
+    }
+
+    public void Restore()
+    {
+        DeletedAt = null;
+        DeletedByUserId = null;
     }
 
     /// <summary>"This bill did not come this month": stops waiting for it.</summary>

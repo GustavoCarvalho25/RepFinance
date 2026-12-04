@@ -7,6 +7,9 @@ namespace RepFinance.Application.Common;
 public interface ICurrentHouse
 {
     Guid? HouseId { get; }
+
+    /// <summary>Also show months deleted by a treasurer (only the platform admin's screen turns this on).</summary>
+    bool IncludeDeletedMonths => false;
 }
 
 /// <summary>Who is calling: the signed-in person, or nobody.</summary>
@@ -20,6 +23,8 @@ public interface ICurrentUser
 public sealed class RequestContext : ICurrentHouse, ICurrentUser
 {
     public Guid? HouseId { get; set; }
+
+    public bool IncludeDeletedMonths { get; set; }
 
     /// <summary>The caller's role in <see cref="HouseId"/> (null for a platform admin who is not a member).</summary>
     public Domain.Enums.HouseRole? HouseRole { get; set; }
