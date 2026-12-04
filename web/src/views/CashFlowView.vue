@@ -7,9 +7,11 @@ import Dialog from 'primevue/dialog'
 import Tag from 'primevue/tag'
 import StatusTag from '../components/StatusTag.vue'
 import { historyApi } from '../api/history'
+import ColumnFilter from '../components/ColumnFilter.vue'
+import { useTableFilters } from '../composables/useTableFilters'
 import { useAction } from '../composables/useAction'
 import type { CashFlow, CashFlowKind, CashFlowMonth, CashFlowMonthDetail } from '../types/api'
-import { formatCurrency, formatDate, formatMonth, shortMonth } from '../utils/format'
+import { formatCurrency, formatDate, formatMonth, shortMonth, statusLabels } from '../utils/format'
 
 const { run } = useAction()
 const cashFlow = ref<CashFlow | null>(null)
@@ -60,6 +62,33 @@ const kindLabels: Record<CashFlowKind, { label: string; severity: 'success' | 'd
 }
 
 const counted = (kind: CashFlowKind) => kind === 'Payment' || kind === 'Refund' || kind === 'Bill'
+
+const monthFilters = useTableFilters('_month', '_status', '_in', '_out', '_net', '_toPay', '_balance')
+const monthRows = computed(() =>
+  rows.value.map((m) => ({
+    ...m,
+    _month: formatMonth(m.referenceMonth),
+    _status: statusLabels[m.status],
+    _in: formatCurrency(m.in),
+    _out: formatCurrency(m.out),
+    _net: m.detailed ? formatCurrency(m.net) : 'sem despesas na planilha',
+    _toPay: m.toPay ? formatCurrency(m.toPay) : '',
+    _balance: formatCurrency(m.balance),
+  })),
+)
+
+const lineFilters = useTableFilters('_date', 'who', 'what', '_kind', '_amount')
+const lineRows = computed(() =>
+  (detail.value?.lines ?? []).map((l) => ({
+    ...l,
+    _date: formatDate(l.date),
+    _kind: kindLabels[l.kind].label,
+    _amount: formatCurrency(l.amount),
+  })),
+)
+
+const hasUndetailed = computed(() => (cashFlow.value?.months ?? []).some((m) => !m.detailed))
+
 </script>
 
 <template>
@@ -83,6 +112,7 @@ const counted = (kind: CashFlowKind) => kind === 'Payment' || kind === 'Refund' 
       <p class="muted">
         Soma de todas as entradas menos as saídas registradas aqui. Transferências para a sua conta pessoal não entram, então
         este valor não precisa bater com o saldo do banco.
+        <template v-if="hasUndetailed">Meses importados sem as despesas (antes de 2023) ficam fora da soma.</template>
       </p>
     </section>
 
@@ -98,28 +128,36 @@ const counted = (kind: CashFlowKind) => kind === 'Payment' || kind === 'Refund' 
           <p>Clique num mês para ver cada lançamento.</p>
         </div>
       </div>
-      <DataTable :value="rows" data-key="referenceMonth" size="small" row-hover class="clickable" @row-click="(e) => openMonth(e.data as CashFlowMonth)">
-        <Column header="Mês">
+      <DataTable :value="monthRows" data-key="referenceMonth" size="small" row-hover class="clickable" v-model:filters="monthFilters" filter-display="row" @row-click="(e) => openMonth(e.data as CashFlowMonth)">
+        <Column header="Mês" filter-field="_month" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }"><strong>{{ formatMonth(data.referenceMonth) }}</strong></template>
         </Column>
-        <Column header="Situação">
+        <Column header="Situação" filter-field="_status" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }"><StatusTag :status="data.status" /></template>
         </Column>
-        <Column header="Entradas" class="col-money">
+        <Column header="Entradas" class="col-money" filter-field="_in" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }"><span class="is-paid">{{ formatCurrency(data.in) }}</span></template>
         </Column>
-        <Column header="Saídas" class="col-money">
+        <Column header="Saídas" class="col-money" filter-field="_out" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }"><span class="is-owing">{{ data.out ? `− ${formatCurrency(data.out)}` : formatCurrency(0) }}</span></template>
         </Column>
-        <Column header="Resultado" class="col-money">
+        <Column header="Resultado" class="col-money" filter-field="_net" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
-            <strong :class="data.net >= 0 ? 'is-paid' : 'is-owing'">{{ formatCurrency(data.net) }}</strong>
+            <strong v-if="data.detailed" :class="data.net >= 0 ? 'is-paid' : 'is-owing'">{{ formatCurrency(data.net) }}</strong>
+            <span v-else v-tooltip.top="'A planilha só guardou quanto cada um pagou neste mês, sem as despesas. Fica fora do saldo.'" class="muted">sem despesas</span>
           </template>
         </Column>
-        <Column header="A pagar" class="col-money">
+        <Column header="A pagar" class="col-money" filter-field="_toPay" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }"><span :class="data.toPay ? 'is-owing' : 'muted'">{{ data.toPay ? formatCurrency(data.toPay) : '—' }}</span></template>
         </Column>
-        <Column header="Saldo" class="col-money">
+        <Column header="Saldo" class="col-money" filter-field="_balance" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ formatCurrency(data.balance) }}</template>
         </Column>
       </DataTable>
@@ -138,18 +176,25 @@ const counted = (kind: CashFlowKind) => kind === 'Payment' || kind === 'Refund' 
         <div><dt>Saídas</dt><dd class="is-owing">{{ formatCurrency(detail.summary.out) }}</dd></div>
         <div><dt>Resultado</dt><dd>{{ formatCurrency(detail.summary.net) }}</dd></div>
       </dl>
-      <DataTable :value="detail.lines" size="small" scrollable scroll-height="55vh">
-        <Column header="Data">
+      <DataTable :value="lineRows" size="small" scrollable scroll-height="55vh" v-model:filters="lineFilters" filter-display="row">
+        <Column header="Data" filter-field="_date" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ formatDate(data.date) }}</template>
         </Column>
-        <Column field="who" header="Quem" />
-        <Column field="what" header="O quê" />
-        <Column header="Tipo">
+        <Column field="who" header="Quem" filter-field="who" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+        <Column field="what" header="O quê" filter-field="what" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+        <Column header="Tipo" filter-field="_kind" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <Tag :value="kindLabels[data.kind as CashFlowKind].label" :severity="kindLabels[data.kind as CashFlowKind].severity" />
           </template>
         </Column>
-        <Column header="Valor" class="col-money">
+        <Column header="Valor" class="col-money" filter-field="_amount" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <span :class="counted(data.kind) ? (data.amount >= 0 ? 'is-paid' : 'is-owing') : 'muted'">{{ formatCurrency(data.amount) }}</span>
           </template>

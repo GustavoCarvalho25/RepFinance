@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
@@ -7,6 +7,8 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import { roomsApi } from '../../api/settings'
+import ColumnFilter from '../ColumnFilter.vue'
+import { useTableFilters } from '../../composables/useTableFilters'
 import { useAction } from '../../composables/useAction'
 import type { Room } from '../../types/api'
 
@@ -36,6 +38,10 @@ async function save() {
     dialog.value = false
   }
 }
+
+const filters = useTableFilters('name', '_score', '_capacity')
+const rows = computed(() => rooms.value.map((r) => ({ ...r, _score: String(r.score).replace('.', ','), _capacity: String(r.capacity) })))
+
 </script>
 
 <template>
@@ -44,11 +50,17 @@ async function save() {
     <Button label="Novo quarto" icon="pi pi-plus" @click="edit(null)" />
   </div>
 
-  <DataTable :value="rooms" data-key="id" size="small">
+  <DataTable :value="rows" data-key="id" size="small" v-model:filters="filters" filter-display="row">
     <template #empty>Nenhum quarto cadastrado.</template>
-    <Column field="name" header="Quarto" sortable />
-    <Column field="score" header="Nota" class="col-money" sortable />
-    <Column field="capacity" header="Vagas" class="col-money" />
+    <Column field="name" header="Quarto" sortable filter-field="name" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+    <Column field="score" header="Nota" class="col-money" sortable filter-field="_score" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+    <Column field="capacity" header="Vagas" class="col-money" filter-field="_capacity" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
     <Column header-style="width: 7rem">
       <template #body="{ data }">
         <Button label="Editar" size="small" text @click="edit(data)" />

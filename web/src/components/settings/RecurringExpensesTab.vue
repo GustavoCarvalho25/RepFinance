@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
@@ -11,6 +11,8 @@ import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Tag from 'primevue/tag'
 import { recurringExpensesApi, type RecurringExpenseInput } from '../../api/settings'
+import ColumnFilter from '../ColumnFilter.vue'
+import { useTableFilters } from '../../composables/useTableFilters'
 import { useAction } from '../../composables/useAction'
 import type { ExpenseCategory, RecurringExpense } from '../../types/api'
 import { categoryLabels, categoryOptions, formatCurrency } from '../../utils/format'
@@ -59,6 +61,17 @@ function remove(item: RecurringExpense) {
     },
   })
 }
+
+const filters = useTableFilters('description', '_category', '_amount', '_status')
+const rows = computed(() =>
+  items.value.map((i) => ({
+    ...i,
+    _category: categoryLabels[i.category],
+    _amount: i.defaultAmount !== null ? formatCurrency(i.defaultAmount) : 'preencher todo mês',
+    _status: i.isActive ? 'Ativa' : 'Pausada',
+  })),
+)
+
 </script>
 
 <template>
@@ -70,19 +83,24 @@ function remove(item: RecurringExpense) {
     <Button label="Nova conta fixa" icon="pi pi-plus" @click="edit(null)" />
   </div>
 
-  <DataTable :value="items" data-key="id" size="small">
+  <DataTable :value="rows" data-key="id" size="small" v-model:filters="filters" filter-display="row">
     <template #empty>Nenhuma conta fixa. Comece pelo aluguel.</template>
-    <Column field="description" header="Conta" sortable />
-    <Column header="Categoria">
+    <Column field="description" header="Conta" sortable filter-field="description" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+    <Column header="Categoria" filter-field="_category" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
       <template #body="{ data }">{{ categoryLabels[data.category as ExpenseCategory] }}</template>
     </Column>
-    <Column header="Valor padrão" class="col-money">
+    <Column header="Valor padrão" class="col-money" filter-field="_amount" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
       <template #body="{ data }">
         <span v-if="data.defaultAmount !== null">{{ formatCurrency(data.defaultAmount) }}</span>
         <span v-else class="muted">preencher todo mês</span>
       </template>
     </Column>
-    <Column header="Situação">
+    <Column header="Situação" filter-field="_status" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
       <template #body="{ data }">
         <Tag :value="data.isActive ? 'Ativa' : 'Pausada'" :severity="data.isActive ? 'success' : 'secondary'" />
       </template>

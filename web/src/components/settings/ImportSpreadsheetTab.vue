@@ -10,9 +10,11 @@ import Tag from 'primevue/tag'
 import StatementFilePicker from '../StatementFilePicker.vue'
 import { historyApi, type ImportChoices } from '../../api/history'
 import { residentsApi } from '../../api/settings'
+import ColumnFilter from '../ColumnFilter.vue'
+import { useTableFilters } from '../../composables/useTableFilters'
 import { useAction } from '../../composables/useAction'
 import type { ExpenseCategory, ImportPreview, ImportResult, Resident } from '../../types/api'
-import { categoryOptions, formatCurrency, formatMonth } from '../../utils/format'
+import { categoryLabels as categoryLabelsMap, categoryOptions, formatCurrency, formatMonth } from '../../utils/format'
 import { groupsOf, rootOf, suggestionFor, targetKey, toMappings, type AliasRow } from '../../utils/aliases'
 
 const { busy, run } = useAction()
@@ -113,6 +115,19 @@ async function importNow() {
     preview.value = null
   }
 }
+
+const nameFilters = useTableFilters('name', 'months')
+
+/** The table shows copies (with filter text), so the choice is written back to the original row. */
+function setCategory(description: string, category: ExpenseCategory) {
+  const row = categories.value.find((c) => c.description === description)
+  if (row) row.category = category
+}
+const categoryFilters = useTableFilters('description', '_count', '_total', '_category')
+const categoryRows = computed(() =>
+  categories.value.map((c) => ({ ...c, _count: String(c.count), _total: formatCurrency(c.total), _category: categoryLabelsMap[c.category] })),
+)
+
 </script>
 
 <template>
@@ -161,8 +176,9 @@ async function importNow() {
         {{ conflict.first }} e {{ conflict.second }} pagaram aluguel no mesmo mês
         ({{ conflict.months.map(formatMonth).join(', ') }}). Se forem mesmo a mesma pessoa, os valores desses meses serão somados.
       </Message>
-      <DataTable :value="names" data-key="name" size="small" scrollable scroll-height="420px">
-        <Column header="Na planilha">
+      <DataTable :value="names" data-key="name" size="small" scrollable scroll-height="420px" v-model:filters="nameFilters" filter-display="row">
+        <Column header="Na planilha" filter-field="name" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
             <div class="name-cell">
               <span>{{ data.name }}</span>
@@ -178,7 +194,9 @@ async function importNow() {
             </div>
           </template>
         </Column>
-        <Column field="months" header="Aparece em" />
+        <Column field="months" header="Aparece em" filter-field="months" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
         <Column header="Vira">
           <template #body="{ data }">
             <Select v-model="data.action" :options="actionOptions" option-label="label" option-value="value" size="small" />
@@ -211,6 +229,30 @@ async function importNow() {
       </DataTable>
     </section>
 
+    <section v-if="preview.rooms.length">
+      <h3>Quartos e moradores atuais</h3>
+      <p class="muted">
+        Da aba 3. Os quartos são criados (ou têm nota e vagas atualizadas) e os moradores entram nos quartos do mês aberto,
+        pronto para conferir e publicar.
+        <template v-if="preview.sharedAreaPercent !== null">Área comum: {{ preview.sharedAreaPercent }}%.</template>
+        <template v-if="preview.kittyPerResident !== null"> Caixinha: {{ formatCurrency(preview.kittyPerResident) }}.</template>
+      </p>
+      <DataTable :value="preview.rooms" data-key="name" size="small">
+        <Column field="name" header="Quarto">
+          <template #body="{ data }">
+            {{ data.name }} <Tag v-if="data.exists" value="já cadastrado" severity="secondary" />
+          </template>
+        </Column>
+        <Column header="Nota" class="col-money">
+          <template #body="{ data }">{{ String(data.score).replace('.', ',') }}</template>
+        </Column>
+        <Column field="capacity" header="Vagas" class="col-money" />
+        <Column header="Moradores">
+          <template #body="{ data }">{{ data.residents.join(', ') || '—' }}</template>
+        </Column>
+      </DataTable>
+    </section>
+
     <section v-if="toCreate.length">
       <h3>Moradores que serão criados</h3>
       <ul class="to-create">
@@ -224,15 +266,28 @@ async function importNow() {
     <section>
       <h3>Categorias das despesas</h3>
       <p class="muted">Sugeridas pelas regras do extrato e por palavras comuns. Ajuste o que estiver errado.</p>
-      <DataTable :value="categories" data-key="description" size="small" scrollable scroll-height="420px">
-        <Column field="description" header="Na planilha" />
-        <Column field="count" header="Vezes" class="col-money" />
-        <Column header="Total" class="col-money">
+      <DataTable :value="categoryRows" data-key="description" size="small" scrollable scroll-height="420px" v-model:filters="categoryFilters" filter-display="row">
+        <Column field="description" header="Na planilha" filter-field="description" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+        <Column field="count" header="Vezes" class="col-money" filter-field="_count" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+        <Column header="Total" class="col-money" filter-field="_total" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">{{ formatCurrency(data.total) }}</template>
         </Column>
-        <Column header="Categoria">
+        <Column header="Categoria" filter-field="_category" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
           <template #body="{ data }">
-            <Select v-model="data.category" :options="categoryOptions" option-label="label" option-value="value" size="small" />
+            <Select
+              :model-value="data.category"
+              :options="categoryOptions"
+              option-label="label"
+              option-value="value"
+              size="small"
+              @update:model-value="(value: ExpenseCategory) => setCategory(data.description, value)"
+            />
           </template>
         </Column>
       </DataTable>

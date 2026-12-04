@@ -244,6 +244,8 @@ export interface CashFlowMonth {
   net: number
   toPay: number
   balance: number
+  /** False for imported months without expenses: payments only, kept out of the balance. */
+  detailed: boolean
 }
 
 export interface CashFlow {
@@ -277,6 +279,9 @@ export interface ImportPreview {
   names: { name: string; monthCount: number; firstMonth: string | null; lastMonth: string | null; suggestedAction: ImportAction; suggestedResidentId: string | null; rentMonths: string[] }[]
   descriptions: { description: string; count: number; total: number; suggestedCategory: ExpenseCategory }[]
   warnings: string[]
+  rooms: { name: string; score: number; capacity: number; residents: string[]; exists: boolean }[]
+  sharedAreaPercent: number | null
+  kittyPerResident: number | null
 }
 
 export interface ImportResult {

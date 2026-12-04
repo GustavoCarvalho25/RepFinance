@@ -13,10 +13,12 @@ import Tag from 'primevue/tag'
 import StatusTag from '../components/StatusTag.vue'
 import { dashboardApi } from '../api/settings'
 import { historyApi } from '../api/history'
+import ColumnFilter from '../components/ColumnFilter.vue'
+import { useTableFilters } from '../composables/useTableFilters'
 import { useAction } from '../composables/useAction'
 import { useMonths } from '../composables/useMonths'
 import type { BillingPeriodSummary, Dashboard, ResidentStay } from '../types/api'
-import { formatCurrency, formatDateTime, formatMonth, shortMonth } from '../utils/format'
+import { formatCurrency, formatDateTime, formatMonth, shortMonth, statusLabels } from '../utils/format'
 
 const router = useRouter()
 const { run } = useAction()
@@ -54,6 +56,33 @@ const residentRows = computed(() =>
     byMonth: Object.fromEntries(r.months.map((m) => [m.referenceMonth, m.amountDue])) as Record<string, number>,
   })),
 )
+
+// Text the cells show, so the column filters match what the person reads
+const monthFilters = useTableFilters('_month', '_status', '_residents', '_total', '_published')
+const monthRows = computed(() =>
+  months.value.map((m) => ({
+    ...m,
+    _month: formatMonth(m.referenceMonth),
+    _status: statusLabels[m.status],
+    _residents: String(m.residentCount),
+    _total: formatCurrency(m.totalExpenses),
+    _published: formatDateTime(m.publishedAt),
+  })),
+)
+
+const stayFilters = useTableFilters('name', '_status', '_period', '_time', '_paid')
+const stayRows = computed(() =>
+  stays.value.map((s) => ({
+    ...s,
+    _status: s.isActive ? 'Mora na rep' : 'Saiu',
+    _period: `${formatMonth(s.firstMonth)} a ${formatMonth(s.lastMonth)}`,
+    _time: stayLength(s),
+    _paid: formatCurrency(s.totalPaid),
+  })),
+)
+
+const gridFilters = useTableFilters('name')
+
 </script>
 
 <template>
@@ -71,19 +100,25 @@ const residentRows = computed(() =>
     </TabList>
     <TabPanels>
       <TabPanel value="months">
-        <DataTable :value="months" data-key="id" size="small" :loading="!loaded" row-hover @row-click="(e) => goTo(e.data as BillingPeriodSummary)">
+        <DataTable :value="monthRows" data-key="id" size="small" :loading="!loaded" row-hover v-model:filters="monthFilters" filter-display="row" @row-click="(e) => goTo(e.data as BillingPeriodSummary)">
           <template #empty>Nenhum mês registrado.</template>
-          <Column header="Mês">
+          <Column header="Mês" filter-field="_month" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }"><strong>{{ formatMonth(data.referenceMonth) }}</strong></template>
           </Column>
-          <Column header="Situação">
+          <Column header="Situação" filter-field="_status" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }"><StatusTag :status="data.status" /></template>
           </Column>
-          <Column field="residentCount" header="Moradores" class="col-money" />
-          <Column header="Total das contas" class="col-money">
+          <Column field="residentCount" header="Moradores" class="col-money" filter-field="_residents" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+          <Column header="Total das contas" class="col-money" filter-field="_total" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">{{ formatCurrency(data.totalExpenses) }}</template>
           </Column>
-          <Column header="Publicado em">
+          <Column header="Publicado em" filter-field="_published" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">{{ formatDateTime(data.publishedAt) }}</template>
           </Column>
           <Column header-style="width: 8rem">
@@ -100,8 +135,10 @@ const residentRows = computed(() =>
               <p>Últimos meses publicados. Valor negativo é reembolso da rep.</p>
             </div>
           </div>
-          <DataTable :value="residentRows" data-key="name" size="small" scrollable>
-            <Column field="name" header="Morador" frozen />
+          <DataTable :value="residentRows" data-key="name" size="small" scrollable v-model:filters="gridFilters" filter-display="row">
+            <Column field="name" header="Morador" frozen filter-field="name" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
             <Column v-for="month in residentMonths" :key="month" :header="shortMonth(month)" class="col-money">
               <template #body="{ data }">
                 <span v-if="data.byMonth[month] === undefined" class="muted">—</span>
@@ -114,22 +151,28 @@ const residentRows = computed(() =>
 
       <TabPanel value="residents">
         <p class="muted intro">Do primeiro ao último aluguel de cada um. Clique numa linha para ver mês a mês.</p>
-        <DataTable v-model:expanded-rows="expanded" :value="stays" data-key="residentId" size="small" row-hover>
+        <DataTable v-model:expanded-rows="expanded" :value="stayRows" data-key="residentId" size="small" row-hover v-model:filters="stayFilters" filter-display="row">
           <template #empty>Ninguém ainda: publique um mês ou importe a planilha antiga.</template>
           <Column expander header-style="width: 3rem" />
-          <Column field="name" header="Morador" sortable />
-          <Column header="Situação">
+          <Column field="name" header="Morador" sortable filter-field="name" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
+        </Column>
+          <Column header="Situação" filter-field="_status" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">
               <Tag :value="data.isActive ? 'Mora na rep' : 'Saiu'" :severity="data.isActive ? 'success' : 'secondary'" />
             </template>
           </Column>
-          <Column header="Período">
+          <Column header="Período" filter-field="_period" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">{{ formatMonth(data.firstMonth) }} a {{ formatMonth(data.lastMonth) }}</template>
           </Column>
-          <Column header="Tempo" field="monthCount" sortable>
+          <Column header="Tempo" field="monthCount" sortable filter-field="_time" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">{{ stayLength(data) }}</template>
           </Column>
-          <Column header="Total pago" class="col-money" field="totalPaid" sortable>
+          <Column header="Total pago" class="col-money" field="totalPaid" sortable filter-field="_paid" :show-filter-menu="false">
+          <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">
               {{ formatCurrency(data.totalPaid) }}
               <span v-if="data.totalPaid < data.totalDue" class="is-owing"> (falta {{ formatCurrency(data.totalDue - data.totalPaid) }})</span>
