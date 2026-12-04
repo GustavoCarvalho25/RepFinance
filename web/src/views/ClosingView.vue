@@ -56,7 +56,8 @@ onMounted(async () => {
 watch(() => props.month, (value) => showMonth(value))
 
 async function showMonth(requested?: string) {
-  const target = requested ?? latest('Open')?.referenceMonth ?? months.value[0]?.referenceMonth
+  // "||": the router gives an empty string (not undefined) for the optional :month when it is missing
+  const target = requested || latest('Open')?.referenceMonth || months.value[0]?.referenceMonth
   if (!target) {
     period.value = null
     return
