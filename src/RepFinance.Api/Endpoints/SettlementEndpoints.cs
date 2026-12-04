@@ -7,7 +7,7 @@ internal static class SettlementEndpoints
 {
     public static IEndpointRouteBuilder MapSettlementEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/billing-periods/{month}").WithTags("Settlement");
+        var group = app.MapGroup("/billing-periods/{month}").WithTags("Settlement");
 
         group.MapGet("/settlement", async (string month, SettlementService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.GetAsync(month, ct)))

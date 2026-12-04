@@ -33,7 +33,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await using var scope = Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<RepFinanceDbContext>();
         await context.Database.ExecuteSqlRawAsync(
-            """TRUNCATE TABLE "BillingPeriods", "Residents", "Rooms", "RecurringExpenses", "ImportRules" CASCADE;""");
+            """TRUNCATE TABLE "BillingPeriods", "Residents", "Rooms", "RecurringExpenses", "ImportRules", "Houses", "AspNetUsers" CASCADE;""");
+    }
+
+    /// <summary>Approves an account (what the platform admin screen will do).</summary>
+    public async Task ActivateAsync(string email)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<RepFinanceDbContext>();
+        await context.Database.ExecuteSqlRawAsync(
+            """UPDATE "AspNetUsers" SET "Status" = 'Active' WHERE "NormalizedEmail" = {0}""", email.ToUpperInvariant());
     }
 
     async Task IAsyncLifetime.DisposeAsync()

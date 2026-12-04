@@ -10,6 +10,7 @@ import RecurringExpensesTab from '../components/settings/RecurringExpensesTab.vu
 import ImportRulesTab from '../components/settings/ImportRulesTab.vue'
 import ImportSpreadsheetTab from '../components/settings/ImportSpreadsheetTab.vue'
 import ExpenseCategoriesTab from '../components/settings/ExpenseCategoriesTab.vue'
+import HouseTab from '../components/settings/HouseTab.vue'
 </script>
 
 <template>
@@ -22,6 +23,7 @@ import ExpenseCategoriesTab from '../components/settings/ExpenseCategoriesTab.vu
 
   <Tabs value="residents" class="panel settings">
     <TabList>
+      <Tab value="house">Casa</Tab>
       <Tab value="residents">Moradores</Tab>
       <Tab value="rooms">Quartos e notas</Tab>
       <Tab value="recurring">Contas fixas</Tab>
@@ -30,6 +32,7 @@ import ExpenseCategoriesTab from '../components/settings/ExpenseCategoriesTab.vu
       <Tab value="import">Importar planilha</Tab>
     </TabList>
     <TabPanels>
+      <TabPanel value="house"><HouseTab /></TabPanel>
       <TabPanel value="residents"><ResidentsTab /></TabPanel>
       <TabPanel value="rooms"><RoomsTab /></TabPanel>
       <TabPanel value="recurring"><RecurringExpensesTab /></TabPanel>

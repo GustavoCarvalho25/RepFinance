@@ -1,0 +1,84 @@
+using System.Globalization;
+using System.Text;
+using Ardalis.GuardClauses;
+using RepFinance.Domain.Enums;
+using RepFinance.Domain.Exceptions;
+using RepFinance.Domain.SeedWork;
+
+namespace RepFinance.Domain.Entities;
+
+/// <summary>
+/// A república or shared house: the tenant. Everything else (months, residents, rooms, rules) belongs to one house.
+/// The people who can open it are its members; a person can be a member of many houses.
+/// </summary>
+public sealed class House : Entity, IAggregateRoot
+{
+    private readonly List<HouseMember> _members = [];
+
+    public string Name { get; private set; }
+
+    /// <summary>Short, URL-friendly name ("vai-da-nada"), unique across the platform.</summary>
+    public string Slug { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public IReadOnlyCollection<HouseMember> Members => _members.AsReadOnly();
+
+    public House(string name, string slug, DateTimeOffset createdAt)
+    {
+        Name = Guard.Against.NullOrWhiteSpace(name, nameof(name)).Trim();
+        Slug = Guard.Against.NullOrWhiteSpace(slug, nameof(slug));
+        CreatedAt = createdAt;
+    }
+
+    private House()
+    {
+        Name = null!;
+        Slug = null!;
+    }
+
+    public void Rename(string name) => Name = Guard.Against.NullOrWhiteSpace(name, nameof(name)).Trim();
+
+    public HouseRole? RoleOf(Guid userId) => _members.FirstOrDefault(m => m.UserId == userId)?.Role;
+
+    public void AddMember(Guid userId, HouseRole role)
+    {
+        Guard.Against.Default(userId, nameof(userId));
+        Guard.Against.EnumOutOfRange(role, nameof(role));
+
+        if (_members.Any(m => m.UserId == userId))
+            throw new DomainException("This person is already a member of the house.");
+
+        _members.Add(new HouseMember(userId, role));
+    }
+
+    public void RemoveMember(Guid userId)
+    {
+        var member = _members.FirstOrDefault(m => m.UserId == userId)
+            ?? throw new DomainException("This person is not a member of the house.");
+
+        if (member.Role == HouseRole.Treasurer && _members.Count(m => m.Role == HouseRole.Treasurer) == 1)
+            throw new DomainException("A house needs at least one treasurer.");
+
+        _members.Remove(member);
+    }
+
+    /// <summary>"Vai Da Nada!" → "vai-da-nada" (no accents, lowercase, dashes).</summary>
+    public static string SlugFrom(string name)
+    {
+        var normalized = name.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var slug = new StringBuilder();
+        foreach (var ch in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark) continue;
+            if (char.IsAsciiLetterOrDigit(ch)) slug.Append(ch);
+            else if (slug.Length > 0 && slug[^1] != '-') slug.Append('-');
+        }
+
+        var result = slug.ToString().Trim('-');
+        return result.Length == 0 ? "casa" : result.Length > 60 ? result[..60].TrimEnd('-') : result;
+    }
+}
+
+/// <summary>A person's access to one house.</summary>
+public sealed record HouseMember(Guid UserId, HouseRole Role);

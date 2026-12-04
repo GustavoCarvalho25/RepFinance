@@ -1,5 +1,9 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Identity;
+using RepFinance.Api.Auth;
 using RepFinance.Api.Endpoints;
+using RepFinance.Application.Common;
+using RepFinance.Application.Houses;
 using RepFinance.Api.ErrorHandling;
 using RepFinance.Application.BankStatements;
 using RepFinance.Application.BillingPeriods;
@@ -23,7 +27,30 @@ var connectionString = builder.Configuration.GetConnectionString("RepFinance")
 
 builder.Services.AddInfrastructure(connectionString);
 
+// Who is calling and which house: one object per request, filled by RequestContextMiddleware
+builder.Services.AddScoped<RequestContext>();
+builder.Services.AddScoped<ICurrentHouse>(provider => provider.GetRequiredService<RequestContext>());
+builder.Services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<RequestContext>());
+
+// Sign-in with an HttpOnly cookie (Identity). An API answers 401/403 instead of redirecting to a login page.
+// Production with the frontend on another domain needs Auth:CrossSiteCookie=true (SameSite=None; Secure).
+var crossSiteCookie = builder.Configuration.GetValue<bool>("Auth:CrossSiteCookie");
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "repfin.auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = crossSiteCookie ? SameSiteMode.None : SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = crossSiteCookie ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+    options.ExpireTimeSpan = TimeSpan.FromDays(30);
+    options.SlidingExpiration = true;
+    options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
+    options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+});
+builder.Services.AddAuthorization();
+
 // Use cases (one instance per request, like the DbContext they depend on)
+builder.Services.AddScoped<HouseService>();
 builder.Services.AddScoped<ResidentService>();
 builder.Services.AddScoped<RoomService>();
 builder.Services.AddScoped<BillingPeriodService>();
@@ -43,7 +70,7 @@ builder.Services.AddSingleton(TimeProvider.System); // injectable clock: tests c
 // Locally the Vite proxy makes them the same origin, so this list can stay empty.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
-    options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+    options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 // Errors as RFC 9457 Problem Details, all handled in one place
 builder.Services.AddProblemDetails();
@@ -60,6 +87,10 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseCors();
+app.UseMiddleware<CsrfHeaderMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<RequestContextMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -84,13 +115,22 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = Dat
     .WithSummary("Checks whether the API is running")
     .WithTags("System");
 
-app.MapResidentEndpoints();
-app.MapRoomEndpoints();
-app.MapBillingPeriodEndpoints();
-app.MapSettingsEndpoints();
-app.MapInsightsEndpoints();
-app.MapSettlementEndpoints();
-app.MapHistoryEndpoints();
+app.MapAuthEndpoints();
+app.MapHouseEndpoints();
+
+// Everything about one house lives under /api/houses/{houseId}/...: signed in, and a treasurer of that house
+// (or a platform admin). RequestContextMiddleware checks the membership and sets the house for the database.
+var house = app.MapGroup("/api/houses/{houseId:guid}")
+    .RequireAuthorization()
+    .WithMetadata(new HouseScopedMetadata());
+
+house.MapResidentEndpoints();
+house.MapRoomEndpoints();
+house.MapBillingPeriodEndpoints();
+house.MapSettingsEndpoints();
+house.MapInsightsEndpoints();
+house.MapSettlementEndpoints();
+house.MapHistoryEndpoints();
 
 app.Run();
 

@@ -15,7 +15,7 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
         builder.Property(b => b.Id).ValueGeneratedNever();
 
         builder.Property(b => b.ReferenceMonth).IsRequired();
-        builder.HasIndex(b => b.ReferenceMonth).IsUnique(); // one billing period per month
+        builder.HasIndex(RepFinanceDbContext.HouseIdColumn, nameof(BillingPeriod.ReferenceMonth)).IsUnique(); // one billing period per month, per house
 
         builder.Property(b => b.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(b => b.PublishedAt);

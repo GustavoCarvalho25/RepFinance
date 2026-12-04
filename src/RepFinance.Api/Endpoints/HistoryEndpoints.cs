@@ -14,12 +14,12 @@ internal static class HistoryEndpoints
 
     public static IEndpointRouteBuilder MapHistoryEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/residents/history", async (ResidentHistoryService service, CancellationToken ct) =>
+        app.MapGet("/residents/history", async (ResidentHistoryService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.GetAsync(ct)))
             .WithTags("Residents")
             .WithSummary("First and last month of each resident and what they paid in each month");
 
-        var cashFlow = app.MapGroup("/api/cash-flow").WithTags("Cash flow");
+        var cashFlow = app.MapGroup("/cash-flow").WithTags("Cash flow");
 
         cashFlow.MapGet("/", async (CashFlowService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.GetAsync(ct)))
@@ -29,7 +29,7 @@ internal static class HistoryEndpoints
                 TypedResults.Ok(await service.GetMonthAsync(month, ct)))
             .WithSummary("Every line that moved (or did not move) money in a month");
 
-        var imports = app.MapGroup("/api/imports/spreadsheet").WithTags("Import").DisableAntiforgery();
+        var imports = app.MapGroup("/imports/spreadsheet").WithTags("Import").DisableAntiforgery();
 
         imports.MapPost("/preview", async (IFormFile file, HistoryImportService service, CancellationToken ct) =>
             {

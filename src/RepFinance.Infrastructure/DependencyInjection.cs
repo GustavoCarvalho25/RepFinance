@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RepFinance.Application.BankStatements;
@@ -5,6 +6,7 @@ using RepFinance.Application.Imports;
 using RepFinance.Domain.Repositories;
 using RepFinance.Domain.SeedWork;
 using RepFinance.Infrastructure.BankStatements;
+using RepFinance.Infrastructure.Identity;
 using RepFinance.Infrastructure.Persistence;
 using RepFinance.Infrastructure.Persistence.Repositories;
 using RepFinance.Infrastructure.Spreadsheets;
@@ -28,6 +30,21 @@ public static class DependencyInjection
         services.AddScoped<IRoomRepository, RoomRepository>();
         services.AddScoped<IRecurringExpenseRepository, RecurringExpenseRepository>();
         services.AddScoped<IImportRuleRepository, ImportRuleRepository>();
+        services.AddScoped<IHouseRepository, HouseRepository>();
+
+        // Accounts: ASP.NET Core Identity stored in this same database (hashing, lockout, security stamps).
+        // The sign-in cookie itself is configured by the API.
+        services.AddIdentityCore<AppUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = 8;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequireUppercase = false;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
+            })
+            .AddEntityFrameworkStores<RepFinanceDbContext>()
+            .AddSignInManager();
 
         // Bank statement formats. The import service picks the first one that can read the uploaded file.
         services.AddSingleton<IBankStatementReader, ItauPdfStatementReader>();

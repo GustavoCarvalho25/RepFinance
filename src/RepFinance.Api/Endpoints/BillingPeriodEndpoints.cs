@@ -10,7 +10,7 @@ internal static class BillingPeriodEndpoints
 {
     public static IEndpointRouteBuilder MapBillingPeriodEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/billing-periods").WithTags("Billing periods");
+        var group = app.MapGroup("/billing-periods").WithTags("Billing periods");
 
         group.MapGet("/", async (BillingPeriodService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ListAsync(ct)))
@@ -23,7 +23,7 @@ internal static class BillingPeriodEndpoints
         group.MapPost("/", async (OpenBillingPeriodRequest request, BillingPeriodService service, CancellationToken ct) =>
             {
                 var period = await service.OpenAsync(request, ct);
-                return TypedResults.Created($"/api/billing-periods/{period.ReferenceMonth}", period);
+                return TypedResults.Created($"billing-periods/{period.ReferenceMonth}", period);
             })
             .WithSummary("Opens a new month (copies settings and occupancies from the previous one)");
 

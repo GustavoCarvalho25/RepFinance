@@ -314,3 +314,25 @@ export interface ImportResult {
   createdResidents: string[]
   warnings: string[]
 }
+
+// ---------- accounts and houses ----------
+
+export type HouseRole = 'Treasurer' | 'Resident'
+
+export interface House {
+  id: string
+  name: string
+  slug: string
+  /** null when a platform admin sees a house they are not a member of */
+  role: HouseRole | null
+  memberCount: number
+}
+
+export interface Me {
+  id: string
+  name: string
+  email: string
+  isPlatformAdmin: boolean
+  status: 'Pending' | 'Active' | 'Blocked'
+  houses: House[]
+}

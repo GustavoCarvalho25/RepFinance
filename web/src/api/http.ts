@@ -3,6 +3,41 @@ import type { ProblemDetails } from '../types/api'
 
 export const http = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? '',
+  withCredentials: true, // the sign-in cookie goes along (also when the API is on another domain)
+})
+
+/**
+ * The house the screens are working on. The API modules keep calling "/api/residents"; here it becomes
+ * "/api/houses/{id}/residents". Sign-in and the house list itself are not per house.
+ */
+let activeHouseId: string | null = null
+export function setActiveHouse(id: string | null) {
+  activeHouseId = id
+}
+
+const notPerHouse = /^\/api\/(auth|houses)(\/|\?|$)/
+
+http.interceptors.request.use((config) => {
+  // Required by the API on every change: a form on another site cannot send it (protection against CSRF)
+  config.headers.set('X-Requested-With', 'XMLHttpRequest')
+
+  const url = config.url ?? ''
+  if (activeHouseId && url.startsWith('/api/') && !notPerHouse.test(url)) {
+    config.url = `/api/houses/${activeHouseId}/${url.slice('/api/'.length)}`
+  }
+  return config
+})
+
+/** Called when the session expired (401): the router sends the person to the sign-in page. */
+let onSignedOut: (() => void) | null = null
+export function whenSignedOut(callback: () => void) {
+  onSignedOut = callback
+}
+
+http.interceptors.response.use(undefined, (error) => {
+  const url = String(error?.config?.url ?? '')
+  if (error instanceof AxiosError && error.response?.status === 401 && !url.startsWith('/api/auth')) onSignedOut?.()
+  return Promise.reject(error)
 })
 
 /** Turns any failed request into a message a person can read (uses the API's Problem Details "detail"). */
