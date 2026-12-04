@@ -61,7 +61,7 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
             var entity = modelBuilder.Entity(type);
             entity.Property<Guid>(HouseIdColumn).IsRequired();
             entity.HasIndex(HouseIdColumn);
-            entity.HasOne<House>().WithMany().HasForeignKey(HouseIdColumn).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(typeof(House)).WithMany().HasForeignKey(HouseIdColumn).OnDelete(DeleteBehavior.Restrict);
         }
     }
 
