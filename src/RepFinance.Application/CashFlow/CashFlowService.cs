@@ -34,12 +34,14 @@ public sealed class CashFlowService(IBillingPeriodRepository billingPeriods)
         {
             var (who, kind) = expense switch
             {
-                { WasPaidByResident: true } => (NameOf(expense.PaidByResidentId!.Value), "ResidentPurchase"),
+                { WasPaidByResident: true } => (NameOf(expense.PaidByResidentId!.Value), "Advance"),
                 { IsPaid: false } => ("Rep", "ToPay"),
                 { PaidFromPersonalAccount: true } => ("Conta pessoal", "PersonalAccount"),
                 _ => ("Rep", "Bill")
             };
-            lines.Add(new CashFlowLineDto(expense.PaidOn, who, expense.Description, -expense.Amount.Amount, kind));
+            // An advance is in and out at once: shown once, with its positive value
+            var amount = kind == "Advance" ? expense.Amount.Amount : -expense.Amount.Amount;
+            lines.Add(new CashFlowLineDto(expense.PaidOn, who, expense.Description, amount, kind));
         }
 
         return new CashFlowMonthDetailDto(
@@ -59,14 +61,15 @@ public sealed class CashFlowService(IBillingPeriodRepository billingPeriods)
             var houseBills = period.Expenses.Where(e => !e.WasPaidByResident).ToList();
             var bills = houseBills.Where(e => e.IsPaid && !e.PaidFromPersonalAccount).Sum(e => e.Amount.Amount);
             var toPay = houseBills.Where(e => !e.IsPaid).Sum(e => e.Amount.Amount);
+            var advances = period.Expenses.Where(e => e.WasPaidByResident).Sum(e => e.Amount.Amount);
 
-            var @in = payments;
-            var @out = bills + refunds;
+            var @in = payments + advances;
+            var @out = bills + refunds + advances;
             var detailed = !(period.IsImported && period.Expenses.Count == 0);
             var net = detailed ? @in - @out : 0m;
             balance += net;
 
-            result.Add(new CashFlowMonthDto(period.ReferenceMonth.ToString(), period.Status.ToString(), @in, @out, net, toPay, balance, detailed));
+            result.Add(new CashFlowMonthDto(period.ReferenceMonth.ToString(), period.Status.ToString(), @in, @out, net, toPay, balance, detailed, advances));
         }
 
         return result;

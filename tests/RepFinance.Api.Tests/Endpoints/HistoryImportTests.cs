@@ -76,6 +76,16 @@ public class HistoryImportTests(ApiFactory factory) : ApiTestBase(factory)
         september.TotalExpenses.Should().Be(1225m);
         september.Expenses.Single(e => e.Description == "Compras").PaidByResidentName.Should().Be("Ana"); // from tab 1
 
+        // Ana's R$ 25 of groceries is an advance of her rent: in and out at once, result unchanged
+        var septemberFlow = cashFlow.Months.Single(m => m.ReferenceMonth == "2026-09");
+        septemberFlow.Advances.Should().Be(25m);
+        septemberFlow.In.Should().Be(25m); // nobody paid yet: only the advance
+        septemberFlow.Out.Should().Be(25m); // the other bills are still to pay
+        septemberFlow.Net.Should().Be(0m);
+        var septemberDetail = await GetAsync<CashFlowMonthDetailDto>("/api/cash-flow/2026-09");
+        septemberDetail.Lines.Should().ContainSingle(l => l.Kind == "Advance")
+            .Which.Should().Match<CashFlowLineDto>(l => l.Who == "Ana" && l.What == "Compras" && l.Amount == 25m);
+
         var rooms = await GetAsync<List<RepFinance.Application.Rooms.RoomDto>>("/api/rooms");
         rooms.Should().ContainSingle(r => r.Name == "Quartinho" && r.Score == 6.75m);
 
