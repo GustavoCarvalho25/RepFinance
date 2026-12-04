@@ -22,6 +22,12 @@ public sealed class House : Entity, IAggregateRoot
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>Main colour of the house's screens ("#RRGGBB"); null = RepFin's default.</summary>
+    public string? PrimaryColor { get; private set; }
+
+    /// <summary>Colour of the side menu ("#RRGGBB"); null = RepFin's default.</summary>
+    public string? SidebarColor { get; private set; }
+
     public IReadOnlyCollection<HouseMember> Members => _members.AsReadOnly();
 
     public House(string name, string slug, DateTimeOffset createdAt)
@@ -38,6 +44,22 @@ public sealed class House : Entity, IAggregateRoot
     }
 
     public void Rename(string name) => Name = Guard.Against.NullOrWhiteSpace(name, nameof(name)).Trim();
+
+    /// <summary>The house's own colours, or back to the default with nulls.</summary>
+    public void ChangeColors(string? primaryColor, string? sidebarColor)
+    {
+        PrimaryColor = Color(primaryColor, nameof(primaryColor));
+        SidebarColor = Color(sidebarColor, nameof(sidebarColor));
+    }
+
+    private static string? Color(string? value, string name)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var color = value.Trim();
+        if (color.Length != 7 || color[0] != '#' || !color[1..].All(char.IsAsciiHexDigit))
+            throw new ArgumentException("Colours are written as #RRGGBB.", name);
+        return color.ToLowerInvariant();
+    }
 
     public HouseRole? RoleOf(Guid userId) => _members.FirstOrDefault(m => m.UserId == userId)?.Role;
 

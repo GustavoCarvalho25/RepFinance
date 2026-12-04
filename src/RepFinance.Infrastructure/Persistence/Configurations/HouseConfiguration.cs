@@ -16,6 +16,8 @@ internal sealed class HouseConfiguration : IEntityTypeConfiguration<House>
         builder.Property(h => h.Name).HasMaxLength(100).IsRequired();
         builder.Property(h => h.Slug).HasMaxLength(64).IsRequired();
         builder.HasIndex(h => h.Slug).IsUnique();
+        builder.Property(h => h.PrimaryColor).HasMaxLength(7);
+        builder.Property(h => h.SidebarColor).HasMaxLength(7);
 
         builder.OwnsMany(h => h.Members, member =>
         {

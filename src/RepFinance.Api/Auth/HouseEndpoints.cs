@@ -22,6 +22,10 @@ internal static class HouseEndpoints
                 TypedResults.Ok(await service.RenameAsync(houseId, request, ct)))
             .WithSummary("Renames a house (treasurers and platform admins)");
 
+        group.MapPut("/{houseId:guid}/colors", async (Guid houseId, ChangeHouseColorsRequest request, HouseService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ChangeColorsAsync(houseId, request, ct)))
+            .WithSummary("The house's colours (#RRGGBB), or null for RepFin's default");
+
         return app;
     }
 }
