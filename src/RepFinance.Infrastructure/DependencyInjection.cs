@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using RepFinance.Application.BankStatements;
 using RepFinance.Domain.Repositories;
 using RepFinance.Domain.SeedWork;
+using RepFinance.Infrastructure.BankStatements;
 using RepFinance.Infrastructure.Persistence;
 using RepFinance.Infrastructure.Persistence.Repositories;
 
@@ -22,6 +24,12 @@ public static class DependencyInjection
         services.AddScoped<IBillingPeriodRepository, BillingPeriodRepository>();
         services.AddScoped<IResidentRepository, ResidentRepository>();
         services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<IRecurringExpenseRepository, RecurringExpenseRepository>();
+        services.AddScoped<IImportRuleRepository, ImportRuleRepository>();
+
+        // Bank statement formats. The import service picks the first one that can read the uploaded file.
+        services.AddSingleton<IBankStatementReader, ItauPdfStatementReader>();
+        services.AddSingleton<IBankStatementReader, OfxStatementReader>();
 
         return services;
     }

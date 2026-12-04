@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
 
   <ItemGroup>
@@ -9,6 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RepFinance.Application\RepFinance.Application.csproj" />
     <ProjectReference Include="..\RepFinance.Domain\RepFinance.Domain.csproj" />
   </ItemGroup>
 

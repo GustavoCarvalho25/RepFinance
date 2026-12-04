@@ -34,6 +34,19 @@ public class WhatsAppMessageFormatterTests
             """.ReplaceLineEndings(Environment.NewLine));
     }
 
+    [Fact]
+    public void Format_WithNegativeAmount_ShouldSayTheResidentReceives()
+    {
+        // Arrange: bought more for the house than their own rent
+        ResidentStatement[] statements = [Statement("Tonny", subtotal: 400m, reimbursements: 460m)];
+
+        // Act
+        var message = WhatsAppMessageFormatter.Format(new ReferenceMonth(2026, 11), new Money(5000m), statements);
+
+        // Assert: 400 + 10 (kitty) − 460 = −50
+        message.Should().Contain("• Tonny: recebe R$ 50,00 (reembolso de R$ 460,00)");
+    }
+
     private static ResidentStatement Statement(string name, decimal subtotal, decimal fines = 0m, decimal reimbursements = 0m) =>
         new(
             ResidentId: Guid.NewGuid(),

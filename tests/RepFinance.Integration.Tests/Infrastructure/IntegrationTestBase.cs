@@ -16,7 +16,7 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
     {
         await using var context = CreateContext();
         await context.Database.ExecuteSqlRawAsync(
-            """TRUNCATE TABLE "BillingPeriods", "Residents", "Rooms" CASCADE;""");
+            """TRUNCATE TABLE "BillingPeriods", "Residents", "Rooms", "RecurringExpenses", "ImportRules" CASCADE;""");
     }
 
     public Task DisposeAsync() => Task.CompletedTask;

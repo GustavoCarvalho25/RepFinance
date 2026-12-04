@@ -12,6 +12,8 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
     public DbSet<Resident> Residents => Set<Resident>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<BillingPeriod> BillingPeriods => Set<BillingPeriod>();
+    public DbSet<RecurringExpense> RecurringExpenses => Set<RecurringExpense>();
+    public DbSet<ImportRule> ImportRules => Set<ImportRule>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(RepFinanceDbContext).Assembly);

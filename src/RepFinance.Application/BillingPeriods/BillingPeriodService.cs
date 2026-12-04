@@ -16,6 +16,7 @@ public sealed class BillingPeriodService(
     IBillingPeriodRepository billingPeriods,
     IResidentRepository residents,
     IRoomRepository rooms,
+    IRecurringExpenseRepository recurringExpenses,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
@@ -41,6 +42,17 @@ public sealed class BillingPeriodService(
         if (request.CopyOccupanciesFromPrevious && previous is not null)
             await CopyOccupanciesAsync(previous, period, cancellationToken);
 
+        if (request.IncludeRecurringExpenses)
+        {
+            foreach (var recurring in await recurringExpenses.ListAsync(onlyActive: true, cancellationToken))
+            {
+                if (recurring.DefaultAmount is { } amount)
+                    period.AddExpense(recurring.Category, recurring.Description, amount, source: ExpenseSource.Recurring, recurringExpenseId: recurring.Id);
+                else
+                    period.ExpectExpense(recurring); // no default (e.g. electricity): shows as pending
+            }
+        }
+
         billingPeriods.Add(period);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -63,10 +75,62 @@ public sealed class BillingPeriodService(
         ChangeAsync(month, period => period.UnassignResident(residentId), cancellationToken);
 
     public Task<BillingPeriodDto> AddExpenseAsync(string month, AddExpenseRequest request, CancellationToken cancellationToken = default) =>
+        ChangeAsync(month, period => AddExpense(period, request), cancellationToken);
+
+    /// <summary>Imports several lines at once (e.g. the ones selected from the bank statement). All or nothing.</summary>
+    public Task<BillingPeriodDto> AddExpensesAsync(string month, IReadOnlyList<AddExpenseRequest> requests, CancellationToken cancellationToken = default)
+    {
+        if (requests.Count == 0)
+            throw new ArgumentException("Select at least one expense to import.", nameof(requests));
+
+        return ChangeAsync(
+            month,
+            period =>
+            {
+                foreach (var request in requests)
+                    AddExpense(period, request);
+            },
+            cancellationToken);
+    }
+
+    public Task<BillingPeriodDto> UpdateExpenseAsync(string month, Guid expenseId, UpdateExpenseRequest request, CancellationToken cancellationToken = default) =>
         ChangeAsync(
             month,
-            period => period.AddExpense(request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId),
+            period => period.UpdateExpense(expenseId, request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId),
             cancellationToken);
+
+    public async Task<BillingPeriodDto> FillPendingExpenseAsync(
+        string month, Guid recurringExpenseId, FillPendingExpenseRequest request, CancellationToken cancellationToken = default)
+    {
+        var period = await FindAsync(month, cancellationToken);
+        var amount = new Money(request.Amount);
+        period.FillPendingExpense(recurringExpenseId, amount, request.PaidByResidentId);
+
+        if (request.SaveAsDefault)
+        {
+            var recurring = await recurringExpenses.GetByIdAsync(recurringExpenseId, cancellationToken)
+                ?? throw new NotFoundException($"Recurring expense {recurringExpenseId} was not found.");
+            recurring.Update(recurring.Description, recurring.Category, amount);
+        }
+
+        // One SaveChanges = one transaction: the month and the recurring expense change together or not at all.
+        return await SaveAsync(period, cancellationToken);
+    }
+
+    public Task<BillingPeriodDto> DismissPendingExpenseAsync(string month, Guid recurringExpenseId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(month, period => period.DismissExpectedExpense(recurringExpenseId), cancellationToken);
+
+    private static void AddExpense(BillingPeriod period, AddExpenseRequest request)
+    {
+        if (request.RecurringExpenseId is { } recurringExpenseId)
+        {
+            period.FillPendingExpense(recurringExpenseId, new Money(request.Amount), request.PaidByResidentId, request.ExternalReference);
+            return;
+        }
+
+        var source = request.ExternalReference is null ? ExpenseSource.Manual : ExpenseSource.BankStatement;
+        period.AddExpense(request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId, source, request.ExternalReference);
+    }
 
     public Task<BillingPeriodDto> RemoveExpenseAsync(string month, Guid expenseId, CancellationToken cancellationToken = default) =>
         ChangeAsync(month, period => period.RemoveExpense(expenseId), cancellationToken);

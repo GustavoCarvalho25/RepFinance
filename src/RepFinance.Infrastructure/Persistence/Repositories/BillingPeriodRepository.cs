@@ -30,5 +30,19 @@ internal sealed class BillingPeriodRepository(RepFinanceDbContext context) : IBi
     public Task<bool> ExistsAsync(ReferenceMonth referenceMonth, CancellationToken cancellationToken = default) =>
         context.BillingPeriods.AnyAsync(b => b.ReferenceMonth == referenceMonth, cancellationToken);
 
+    public async Task<IReadOnlySet<string>> GetImportedReferencesAsync(
+        IReadOnlyCollection<string> references, CancellationToken cancellationToken = default)
+    {
+        if (references.Count == 0)
+            return new HashSet<string>();
+
+        var imported = await context.Set<Expense>()
+            .Where(e => e.ExternalReference != null && references.Contains(e.ExternalReference))
+            .Select(e => e.ExternalReference!)
+            .ToListAsync(cancellationToken);
+
+        return imported.ToHashSet();
+    }
+
     public void Add(BillingPeriod billingPeriod) => context.BillingPeriods.Add(billingPeriod);
 }

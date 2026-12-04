@@ -55,5 +55,7 @@ docs/learning/            Notas de cada fase: o que foi feito e por quê.
 - [x] Fase 3: Persistência (EF Core + Postgres + Testcontainers)
 - [x] Fase 4: API (casos de uso, validação, ProblemDetails, OpenAPI)
 - [x] Fase 5: Front em Vue
+- [x] Fase 5.5: Contas fixas, importação do extrato (PDF Itaú / OFX), edição de despesas, dashboard (backend)
+- [ ] Fase 5.6: Front profissional (PrimeVue): dashboard, fechamento em tabela, histórico, configurações
 - [ ] Fase 6: Deploy (Render + Neon) e login
 - [ ] Fase 7: Importar histórico da planilha e extrato do Itaú
