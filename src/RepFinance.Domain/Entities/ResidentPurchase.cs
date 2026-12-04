@@ -89,6 +89,33 @@ public sealed class ResidentPurchase : Entity, IAggregateRoot
     }
 
     /// <summary>
+    /// Puts a purchase that is out of the expenses (waiting, or removed) into an open month the resident is part of.
+    /// A removed one comes back as if it had never left (the removal is forgotten).
+    /// </summary>
+    public void IncludeAgain(BillingPeriod period)
+    {
+        if (Status == PurchaseStatus.Included)
+            throw new DomainException($"This purchase is already in {IncludedIn}.");
+
+        if (Status == PurchaseStatus.Removed)
+        {
+            Status = PurchaseStatus.Pending;
+            RemovedAt = null;
+            RemovedByUserId = null;
+            RemovalReason = null;
+            IncludedIn = null;
+            ExpenseId = null;
+        }
+
+        if (period.Status != BillingPeriodStatus.Open)
+            throw new DomainException($"{period.ReferenceMonth} was already sent to the residents: purchases go into an open month.");
+        if (!period.Occupancies.Any(o => o.ResidentId == ResidentId))
+            throw new DomainException($"{ResidentName} is not one of the residents of {period.ReferenceMonth}.");
+
+        IncludeIn(period);
+    }
+
+    /// <summary>
     /// Takes the purchase out (soft delete): it leaves the month, but the record stays with who removed it and why.
     /// A purchase already in a published month needs the month reopened first.
     /// </summary>

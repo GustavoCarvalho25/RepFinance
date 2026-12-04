@@ -70,6 +70,17 @@ public class ResidentPortalTests(ApiFactory factory) : ApiTestBase(factory)
         (await GetAsync<BillingPeriodDto>("/api/billing-periods/2026-12")).Expenses.Should().NotContain(e => e.Description == "Compras");
         (await GetAsync<List<PurchaseDto>>("/api/purchases")).Should().HaveCount(2);
         (await anaClient.GetFromJsonAsync<PortalDto>("/api/portal", Json))!.Purchases.Should().Contain(p => p.Id == groceries.Id && p.Status == "Removed");
+
+        // Act 5: removed by mistake (straight from the expenses grid) → back with one click
+        var again = await PostAsync<PurchaseDto>($"/api/purchases/{groceries.Id}/include?month=2026-12");
+        again.Status.Should().Be("Included");
+        again.RemovalReason.Should().BeNull();
+        var decemberAgain = await GetAsync<BillingPeriodDto>("/api/billing-periods/2026-12");
+        decemberAgain.Expenses.Should().ContainSingle(e => e.Description == "Compras");
+
+        // Deleting that expense in the closing grid keeps the purchase, out of the expenses
+        await Client.DeleteAsync($"/api/billing-periods/2026-12/expenses/{decemberAgain.Expenses.Single(e => e.Description == "Compras").Id}");
+        (await GetAsync<List<PurchaseDto>>("/api/purchases")).Single(p => p.Id == groceries.Id).Status.Should().Be("Removed");
     }
 
     [Fact]

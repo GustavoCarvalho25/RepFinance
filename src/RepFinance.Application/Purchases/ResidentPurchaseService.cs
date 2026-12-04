@@ -71,6 +71,19 @@ public sealed class ResidentPurchaseService(
         return ToDto(purchase);
     }
 
+    /// <summary>Back into the expenses of an open month (a waiting purchase, or one taken out by mistake).</summary>
+    public async Task<PurchaseDto> IncludeAsync(Guid purchaseId, string month, CancellationToken cancellationToken = default)
+    {
+        var purchase = await purchases.GetByIdAsync(purchaseId, cancellationToken)
+            ?? throw new NotFoundException($"Purchase {purchaseId} was not found.");
+        var period = await billingPeriods.GetByReferenceMonthAsync(ReferenceMonth.Parse(month), cancellationToken)
+            ?? throw new NotFoundException($"Billing period {month} was not found.");
+
+        purchase.IncludeAgain(period);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return ToDto(purchase);
+    }
+
     /// <summary>Called when a month opens (or someone joins it): the purchases that were waiting go in.</summary>
     public static async Task IncludePendingAsync(IResidentPurchaseRepository purchases, BillingPeriod period, CancellationToken cancellationToken)
     {

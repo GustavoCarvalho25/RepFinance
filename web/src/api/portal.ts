@@ -19,6 +19,10 @@ export const purchasesApi = {
   async list() {
     return (await http.get<Purchase[]>('/api/purchases')).data
   },
+  /** Back into the expenses of an open month (waiting, or removed by mistake). */
+  async include(id: string, month: string) {
+    return (await http.post<Purchase>(`/api/purchases/${id}/include`, null, { params: { month } })).data
+  },
   async remove(id: string, reason: string | null) {
     return (await http.post<Purchase>(`/api/purchases/${id}/remove`, { reason })).data
   },
