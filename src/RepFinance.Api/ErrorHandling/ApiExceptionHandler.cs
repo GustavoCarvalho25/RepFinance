@@ -21,7 +21,7 @@ internal sealed class ApiExceptionHandler(
             NotFoundException => (StatusCodes.Status404NotFound, "Resource not found"),
             DomainException => (StatusCodes.Status422UnprocessableEntity, "Business rule violated"),
             BadHttpRequestException badRequest => (badRequest.StatusCode, "Invalid request"),
-            ArgumentException => (StatusCodes.Status400BadRequest, "Invalid request"),
+            ArgumentException or System.Text.Json.JsonException => (StatusCodes.Status400BadRequest, "Invalid request"),
             _ => (StatusCodes.Status500InternalServerError, "Unexpected error")
         };
 

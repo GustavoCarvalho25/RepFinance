@@ -1,0 +1,199 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import Chart from 'primevue/chart'
+import DataTable from 'primevue/datatable'
+import Column from 'primevue/column'
+import Dialog from 'primevue/dialog'
+import Tag from 'primevue/tag'
+import StatusTag from '../components/StatusTag.vue'
+import { historyApi } from '../api/history'
+import { useAction } from '../composables/useAction'
+import type { CashFlow, CashFlowKind, CashFlowMonth, CashFlowMonthDetail } from '../types/api'
+import { formatCurrency, formatDate, formatMonth, shortMonth } from '../utils/format'
+
+const { run } = useAction()
+const cashFlow = ref<CashFlow | null>(null)
+const detail = ref<CashFlowMonthDetail | null>(null)
+const detailOpen = ref(false)
+
+onMounted(async () => {
+  cashFlow.value = (await run(historyApi.cashFlow)) ?? null
+})
+
+// Newest first in the table; oldest first (left to right) in the chart
+const rows = computed(() => [...(cashFlow.value?.months ?? [])].reverse())
+const recent = computed(() => (cashFlow.value?.months ?? []).slice(-18))
+
+const chartData = computed(() => ({
+  labels: recent.value.map((m) => shortMonth(m.referenceMonth)),
+  datasets: [
+    { label: 'Entradas', data: recent.value.map((m) => m.in), backgroundColor: '#2b8a5e', borderRadius: 2 },
+    { label: 'Saídas', data: recent.value.map((m) => m.out), backgroundColor: '#d9480f', borderRadius: 2 },
+  ],
+}))
+
+const money = (value: number | string) => formatCurrency(Number(value))
+const chartOptions = {
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
+    tooltip: { callbacks: { label: (ctx: { dataset: { label?: string }; parsed: { y: number } }) => `${ctx.dataset.label}: ${money(ctx.parsed.y)}` } },
+  },
+  scales: { x: { grid: { display: false } }, y: { ticks: { callback: money }, grid: { color: '#eef0f6' } } },
+}
+
+async function openMonth(month: CashFlowMonth) {
+  const loaded = await run(() => historyApi.cashFlowMonth(month.referenceMonth))
+  if (loaded) {
+    detail.value = loaded
+    detailOpen.value = true
+  }
+}
+
+const kindLabels: Record<CashFlowKind, { label: string; severity: 'success' | 'danger' | 'info' | 'secondary' | 'warn' }> = {
+  Payment: { label: 'Entrada', severity: 'success' },
+  Refund: { label: 'Reembolso', severity: 'info' },
+  Bill: { label: 'Saída', severity: 'danger' },
+  PersonalAccount: { label: 'Conta pessoal', severity: 'secondary' },
+  ResidentPurchase: { label: 'Descontado no aluguel', severity: 'secondary' },
+  ToPay: { label: 'A pagar', severity: 'warn' },
+}
+
+const counted = (kind: CashFlowKind) => kind === 'Payment' || kind === 'Refund' || kind === 'Bill'
+</script>
+
+<template>
+  <header class="page-header">
+    <div>
+      <h1>Fluxo de caixa</h1>
+      <p>
+        O que entrou e saiu da conta da rep em cada mês. Entram os aluguéis pagos; saem as contas pagas pela conta da
+        rep e os reembolsos. Compras que um morador pagou do bolso foram descontadas do aluguel dele e não passam pela
+        conta.
+      </p>
+    </div>
+  </header>
+
+  <template v-if="cashFlow && cashFlow.months.length">
+    <section class="panel balance">
+      <div>
+        <span class="muted">Saldo acumulado</span>
+        <strong class="big money" :class="cashFlow.balance >= 0 ? 'is-paid' : 'is-owing'">{{ formatCurrency(cashFlow.balance) }}</strong>
+      </div>
+      <p class="muted">
+        Soma de todas as entradas menos as saídas registradas aqui. Transferências para a sua conta pessoal não entram, então
+        este valor não precisa bater com o saldo do banco.
+      </p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header"><h2>Entradas e saídas</h2></div>
+      <div class="chart"><Chart type="bar" :data="chartData" :options="chartOptions" /></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Mês a mês</h2>
+          <p>Clique num mês para ver cada lançamento.</p>
+        </div>
+      </div>
+      <DataTable :value="rows" data-key="referenceMonth" size="small" row-hover class="clickable" @row-click="(e) => openMonth(e.data as CashFlowMonth)">
+        <Column header="Mês">
+          <template #body="{ data }"><strong>{{ formatMonth(data.referenceMonth) }}</strong></template>
+        </Column>
+        <Column header="Situação">
+          <template #body="{ data }"><StatusTag :status="data.status" /></template>
+        </Column>
+        <Column header="Entradas" class="col-money">
+          <template #body="{ data }"><span class="is-paid">{{ formatCurrency(data.in) }}</span></template>
+        </Column>
+        <Column header="Saídas" class="col-money">
+          <template #body="{ data }"><span class="is-owing">{{ data.out ? `− ${formatCurrency(data.out)}` : formatCurrency(0) }}</span></template>
+        </Column>
+        <Column header="Resultado" class="col-money">
+          <template #body="{ data }">
+            <strong :class="data.net >= 0 ? 'is-paid' : 'is-owing'">{{ formatCurrency(data.net) }}</strong>
+          </template>
+        </Column>
+        <Column header="A pagar" class="col-money">
+          <template #body="{ data }"><span :class="data.toPay ? 'is-owing' : 'muted'">{{ data.toPay ? formatCurrency(data.toPay) : '—' }}</span></template>
+        </Column>
+        <Column header="Saldo" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.balance) }}</template>
+        </Column>
+      </DataTable>
+    </section>
+  </template>
+
+  <section v-else-if="cashFlow" class="panel empty">
+    <h2>Nada por aqui ainda</h2>
+    <p>O fluxo de caixa aparece quando há pagamentos e contas pagas, ou depois de importar a planilha antiga em Configurações.</p>
+  </section>
+
+  <Dialog v-model:visible="detailOpen" modal :header="detail ? formatMonth(detail.summary.referenceMonth) : ''" :style="{ width: 'min(52rem, 95vw)' }">
+    <template v-if="detail">
+      <dl class="totals first">
+        <div><dt>Entradas</dt><dd class="is-paid">{{ formatCurrency(detail.summary.in) }}</dd></div>
+        <div><dt>Saídas</dt><dd class="is-owing">{{ formatCurrency(detail.summary.out) }}</dd></div>
+        <div><dt>Resultado</dt><dd>{{ formatCurrency(detail.summary.net) }}</dd></div>
+      </dl>
+      <DataTable :value="detail.lines" size="small" scrollable scroll-height="55vh">
+        <Column header="Data">
+          <template #body="{ data }">{{ formatDate(data.date) }}</template>
+        </Column>
+        <Column field="who" header="Quem" />
+        <Column field="what" header="O quê" />
+        <Column header="Tipo">
+          <template #body="{ data }">
+            <Tag :value="kindLabels[data.kind as CashFlowKind].label" :severity="kindLabels[data.kind as CashFlowKind].severity" />
+          </template>
+        </Column>
+        <Column header="Valor" class="col-money">
+          <template #body="{ data }">
+            <span :class="counted(data.kind) ? (data.amount >= 0 ? 'is-paid' : 'is-owing') : 'muted'">{{ formatCurrency(data.amount) }}</span>
+          </template>
+        </Column>
+      </DataTable>
+    </template>
+  </Dialog>
+</template>
+
+<style scoped>
+.balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2.5rem;
+}
+
+.balance > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.balance p {
+  max-width: 60ch;
+  font-size: 0.93rem;
+}
+
+.big {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 650;
+}
+
+.chart {
+  height: 300px;
+}
+
+.clickable :deep(tbody tr) {
+  cursor: pointer;
+}
+
+.totals.first {
+  margin: 0 0 1rem;
+  padding-top: 0;
+  border-top: 0;
+}
+</style>

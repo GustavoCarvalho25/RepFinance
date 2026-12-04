@@ -49,6 +49,12 @@ public sealed record ReferenceMonth : IComparable<ReferenceMonth>
 
     public ReferenceMonth Previous() => Month == 1 ? new(Year - 1, 12) : new(Year, Month - 1);
 
+    public ReferenceMonth AddMonths(int months)
+    {
+        var index = ToMonthIndex() - 1 + months;
+        return new ReferenceMonth(index / 12, (index % 12) + 1);
+    }
+
     public int CompareTo(ReferenceMonth? other) =>
         other is null ? 1 : ToMonthIndex().CompareTo(other.ToMonthIndex());
 
