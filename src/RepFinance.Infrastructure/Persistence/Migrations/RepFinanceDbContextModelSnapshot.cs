@@ -213,9 +213,19 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                         {
                             b1.IsRequired();
 
+                            b1.Property<string>("BillsRule")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.Property<decimal>("KittyPerResident")
                                 .HasPrecision(12, 2)
                                 .HasColumnType("numeric(12,2)");
+
+                            b1.Property<string>("RentRule")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
 
                             b1.Property<decimal>("SharedAreaShare")
                                 .HasPrecision(5, 4)
@@ -679,6 +689,10 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                             b1.Property<Guid>("BillingPeriodId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<decimal?>("FixedAmount")
+                                .HasPrecision(12, 2)
+                                .HasColumnType("numeric(12,2)");
+
                             b1.Property<Guid>("ResidentId")
                                 .HasColumnType("uuid");
 
@@ -697,6 +711,10 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
 
                             b1.Property<decimal>("RoomScore")
                                 .HasColumnType("numeric");
+
+                            b1.Property<decimal?>("Weight")
+                                .HasPrecision(9, 4)
+                                .HasColumnType("numeric(9,4)");
 
                             b1.HasKey("Id");
 

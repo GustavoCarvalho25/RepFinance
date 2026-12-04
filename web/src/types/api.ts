@@ -60,7 +60,14 @@ export interface Occupancy {
   roomId: string
   roomName: string
   roomScore: number
+  /** Rent this resident pays when the rule is "Fixed" */
+  fixedAmount: number | null
+  /** This resident's weight when splitting by weight */
+  weight: number | null
 }
+
+export type RentSplitRule = 'RoomScore' | 'Equal' | 'Fixed' | 'Weight'
+export type BillsSplitRule = 'Equal' | 'Weight' | 'Included'
 
 export interface Expense {
   id: string
@@ -113,6 +120,8 @@ export interface BillingPeriod {
   publishedAt: string | null
   sharedAreaPercent: number
   kittyPerResident: number
+  rentRule: RentSplitRule
+  billsRule: BillsSplitRule
   rent: number
   sharedExpenses: number
   totalExpenses: number
