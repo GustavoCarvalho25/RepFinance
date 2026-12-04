@@ -28,6 +28,13 @@ public sealed class House : Entity, IAggregateRoot
     /// <summary>Colour of the side menu ("#RRGGBB"); null = RepFin's default.</summary>
     public string? SidebarColor { get; private set; }
 
+    /// <summary>Pix key residents pay to (chosen by the treasurer); null = no Pix in the bills.</summary>
+    public string? PixKey { get; private set; }
+
+    /// <summary>Who receives (as the bank shows it) and the city: both go in the Pix code.</summary>
+    public string? PixReceiverName { get; private set; }
+    public string? PixCity { get; private set; }
+
     public IReadOnlyCollection<HouseMember> Members => _members.AsReadOnly();
 
     public House(string name, string slug, DateTimeOffset createdAt)
@@ -59,6 +66,23 @@ public sealed class House : Entity, IAggregateRoot
         if (color.Length != 7 || color[0] != '#' || !color[1..].All(char.IsAsciiHexDigit))
             throw new ArgumentException("Colours are written as #RRGGBB.", name);
         return color.ToLowerInvariant();
+    }
+
+    /// <summary>The Pix the residents pay to; an empty key turns it off.</summary>
+    public void SetPix(string? key, string? receiverName, string? city)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            PixKey = PixReceiverName = PixCity = null;
+            return;
+        }
+
+        if (key.Trim().Length > 77)
+            throw new ArgumentException("A Pix key has at most 77 characters.", nameof(key));
+
+        PixKey = key.Trim();
+        PixReceiverName = Guard.Against.NullOrWhiteSpace(receiverName, nameof(receiverName)).Trim();
+        PixCity = Guard.Against.NullOrWhiteSpace(city, nameof(city)).Trim();
     }
 
     public HouseRole? RoleOf(Guid userId) => _members.FirstOrDefault(m => m.UserId == userId)?.Role;

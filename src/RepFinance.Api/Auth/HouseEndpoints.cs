@@ -26,6 +26,10 @@ internal static class HouseEndpoints
                 TypedResults.Ok(await service.ChangeColorsAsync(houseId, request, ct)))
             .WithSummary("The house's colours (#RRGGBB), or null for RepFin's default");
 
+        group.MapPut("/{houseId:guid}/pix", async (Guid houseId, SetPixRequest request, HouseService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.SetPixAsync(houseId, request, ct)))
+            .WithSummary("The Pix key residents pay to, with the receiver's name and city (empty key turns it off)");
+
         return app;
     }
 }

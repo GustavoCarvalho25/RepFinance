@@ -15,7 +15,11 @@ public static class WhatsAppMessageFormatter
 {
     private static readonly CultureInfo Brazil = CultureInfo.GetCultureInfo("pt-BR");
 
-    public static string Format(ReferenceMonth month, Money totalExpenses, IEnumerable<ResidentStatement> statements)
+    /// <param name="pix">The house's Pix (key, receiver, city), when the treasurer set one.</param>
+    /// <param name="includePixCodes">Adds each resident's "Pix copia e cola" with their exact amount under their line.</param>
+    public static string Format(
+        ReferenceMonth month, Money totalExpenses, IEnumerable<ResidentStatement> statements,
+        (string Key, string ReceiverName, string City)? pix = null, bool includePixCodes = false)
     {
         var builder = new StringBuilder()
             .AppendLine($"*Aluguel {month.Month:D2}/{month.Year}* 🏠")
@@ -24,7 +28,21 @@ public static class WhatsAppMessageFormatter
             .AppendLine();
 
         foreach (var statement in statements.OrderBy(s => s.ResidentName, StringComparer.Create(Brazil, ignoreCase: true)))
+        {
             builder.AppendLine($"• {statement.ResidentName}: {Amount(statement.AmountDue)}{Details(statement)}");
+
+            if (pix is { } p && includePixCodes && statement.AmountDue.IsPositive)
+                builder.AppendLine(Payments.PixCode.Build(p.Key, p.ReceiverName, p.City, statement.AmountDue.Amount,
+                    Payments.PixCode.TxidFor(month.ToString(), statement.ResidentName)));
+        }
+
+        if (pix is { } house)
+        {
+            builder.AppendLine()
+                .AppendLine($"Pix: {house.Key} ({house.ReceiverName})");
+            if (!includePixCodes)
+                builder.AppendLine("O Pix com o valor exato de cada um está em \"Minha conta\" no RepFin.");
+        }
 
         return builder.ToString().TrimEnd();
     }

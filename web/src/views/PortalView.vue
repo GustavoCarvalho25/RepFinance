@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import QRCode from 'qrcode'
 import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
@@ -37,6 +38,25 @@ async function load() {
 }
 
 const current = computed(() => portal.value?.current ?? null)
+
+// ---------- paying with Pix ----------
+
+const qr = ref<string | null>(null)
+watch(
+  () => current.value?.pixCode,
+  async (code) => {
+    qr.value = code ? await QRCode.toDataURL(code, { margin: 1, width: 220 }) : null
+  },
+  { immediate: true },
+)
+
+const pixCopied = ref(false)
+async function copyPix() {
+  if (!current.value?.pixCode) return
+  await navigator.clipboard.writeText(current.value.pixCode)
+  pixCopied.value = true
+  setTimeout(() => (pixCopied.value = false), 2500)
+}
 
 // ---------- sending a purchase ----------
 
@@ -122,6 +142,18 @@ const statusLabels: Record<PurchaseStatus, { label: string; severity: 'success' 
         </dl>
       </template>
       <p v-else class="muted">Você ainda não está em nenhum mês da casa.</p>
+    </section>
+
+    <section v-if="current?.pixCode" class="panel pay">
+      <img v-if="qr" :src="qr" :alt="`QR code do Pix de ${formatCurrency(current.balance)}`" class="pay-qr" width="180" height="180" />
+      <div class="pay-text">
+        <h2>Pagar {{ formatCurrency(current.balance) }} com Pix</h2>
+        <p class="muted">
+          Copie o código e cole no app do banco, em "Pix copia e cola", ou leia o QR code. O valor já vai certinho.
+          <template v-if="current.pixKey"> Chave: {{ current.pixKey }}.</template>
+        </p>
+        <Button :label="pixCopied ? 'Copiado' : 'Copiar Pix'" :icon="pixCopied ? 'pi pi-check' : 'pi pi-copy'" @click="copyPix" />
+      </div>
     </section>
 
     <section class="panel">
@@ -228,6 +260,38 @@ const statusLabels: Record<PurchaseStatus, { label: string; severity: 'success' 
   font-size: 2.4rem;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.pay {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 1.25rem;
+  border-color: var(--jabuticaba);
+}
+
+.pay-qr {
+  flex: none;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+}
+
+.pay-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+@media (max-width: 640px) {
+  .pay {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .pay-qr {
+    align-self: center;
+  }
 }
 
 .breakdown {

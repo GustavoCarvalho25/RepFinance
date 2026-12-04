@@ -340,6 +340,10 @@ export interface House {
   /** "#rrggbb", or null for RepFin's default */
   primaryColor: string | null
   sidebarColor: string | null
+  /** Pix residents pay to (null = no Pix in the bills) */
+  pixKey: string | null
+  pixReceiverName: string | null
+  pixCity: string | null
 }
 
 export interface Me {
@@ -384,6 +388,9 @@ export interface PortalMonth {
   amountDue: number
   paid: number
   balance: number
+  /** "Pix copia e cola" with what is still owed (while waiting for payments) */
+  pixCode: string | null
+  pixKey: string | null
 }
 
 export interface Portal {
