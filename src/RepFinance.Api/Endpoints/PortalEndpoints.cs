@@ -38,6 +38,10 @@ internal static class PortalEndpoints
                 TypedResults.Ok(await service.RemoveAsync(purchaseId, request, null, ct)))
             .WithSummary("Takes a purchase out (kept as removed, with the reason)");
 
+        purchases.MapPost("/{purchaseId:guid}/include", async (Guid purchaseId, string month, ResidentPurchaseService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.IncludeAsync(purchaseId, month, ct)))
+            .WithSummary("Puts a waiting or removed purchase into the expenses of an open month");
+
         return app;
     }
 }

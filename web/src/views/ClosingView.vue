@@ -141,7 +141,11 @@ function removeExpense(expense: Expense) {
     message: `Remover "${expense.description}" (${formatCurrency(expense.amount)})?`,
     acceptProps: { label: 'Remover', severity: 'danger' },
     rejectProps: { label: 'Cancelar', text: true },
-    accept: async () => replace(await run(() => billingPeriodsApi.removeExpense(month.value, expense.id), 'Despesa removida')),
+    accept: async () => {
+      replace(await run(() => billingPeriodsApi.removeExpense(month.value, expense.id), 'Despesa removida'))
+      // A purchase sent by a resident stays in the grid below, out of the expenses, ready to come back
+      if (expense.source === 'Resident') await loadPurchases()
+    },
   })
 }
 
@@ -312,6 +316,22 @@ async function loadPurchases() {
 const monthPurchases = computed(() =>
   purchases.value.filter((p) => p.month === month.value || p.status === 'Pending' || (p.status === 'Removed' && p.month === month.value)),
 )
+
+/** A waiting or removed purchase can go into this month while it is open and the resident is part of it. */
+function canInclude(purchase: Purchase) {
+  return (
+    isOpen.value &&
+    purchase.status !== 'Included' &&
+    (period.value?.occupancies ?? []).some((o) => o.residentId === purchase.residentId)
+  )
+}
+
+async function includePurchase(purchase: Purchase) {
+  const included = await run(() => purchasesApi.include(purchase.id, month.value), `${purchase.description} voltou para as despesas`)
+  if (!included) return
+  await loadPurchases()
+  await showMonth(month.value)
+}
 
 const removeDialog = ref(false)
 const removing = ref<Purchase | null>(null)
@@ -517,6 +537,45 @@ const adjustmentRows = computed(() =>
     <section class="panel">
       <div class="panel-header">
         <div>
+          <h2>Compras dos moradores</h2>
+          <p>
+            O que os moradores lançaram no portal. Cada compra é uma despesa acima, paga pelo morador (adiantamento do aluguel). Remover
+            aqui tira das despesas e fica registrado com o motivo. Uma compra fora das despesas pode voltar com "Incluir neste mês".
+          </p>
+        </div>
+      </div>
+      <DataTable :value="monthPurchases" data-key="id" size="small" paginator :rows="10">
+        <template #empty>Nenhuma compra lançada pelos moradores neste mês.</template>
+        <Column field="description" header="Compra" />
+        <Column field="residentName" header="Morador" />
+        <Column header="Valor" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
+        </Column>
+        <Column header="Data">
+          <template #body="{ data }">{{ formatDate(data.purchasedOn) }}</template>
+        </Column>
+        <Column header="Situação">
+          <template #body="{ data }">
+            <Tag v-if="data.status === 'Included'" value="Nas despesas" severity="success" />
+            <Tag v-else-if="data.status === 'Pending'" :value="canInclude(data) ? 'Esperando' : 'Próximo mês'" severity="warn" />
+            <template v-else>
+              <Tag value="Fora das despesas" severity="secondary" />
+              <small v-if="data.removalReason" class="muted removal-reason">{{ data.removalReason }}</small>
+            </template>
+          </template>
+        </Column>
+        <Column header-style="width: 14rem">
+          <template #body="{ data }">
+            <Button v-if="canInclude(data)" label="Incluir neste mês" icon="pi pi-plus" size="small" text @click="includePurchase(data)" />
+            <Button v-if="data.status !== 'Removed' && (data.status === 'Pending' || isOpen)" label="Remover" size="small" text severity="danger" @click="askRemove(data)" />
+          </template>
+        </Column>
+      </DataTable>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
           <h2>Quanto cada um paga</h2>
           <p v-if="period.statementsArePreview">Prévia: muda conforme você edita as despesas.</p>
         </div>
@@ -658,40 +717,6 @@ const adjustmentRows = computed(() =>
       </section>
     </div>
 
-    <section class="panel">
-      <div class="panel-header">
-        <div>
-          <h2>Compras dos moradores</h2>
-          <p>
-            O que os moradores lançaram no portal. Entram como despesa paga por eles (adiantamento do aluguel). Depois que o mês é
-            enviado, as novas esperam o próximo mês. Remover não apaga: fica registrado com o motivo.
-          </p>
-        </div>
-      </div>
-      <DataTable :value="monthPurchases" data-key="id" size="small" paginator :rows="10">
-        <template #empty>Nenhuma compra lançada pelos moradores neste mês.</template>
-        <Column field="description" header="Compra" />
-        <Column field="residentName" header="Morador" />
-        <Column header="Valor" class="col-money">
-          <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
-        </Column>
-        <Column header="Data">
-          <template #body="{ data }">{{ formatDate(data.purchasedOn) }}</template>
-        </Column>
-        <Column header="Situação">
-          <template #body="{ data }">
-            <Tag v-if="data.status === 'Included'" value="No mês" severity="success" />
-            <Tag v-else-if="data.status === 'Pending'" value="Próximo mês" severity="warn" />
-            <span v-else class="muted">Removida{{ data.removalReason ? `: ${data.removalReason}` : '' }}</span>
-          </template>
-        </Column>
-        <Column header-style="width: 7rem">
-          <template #body="{ data }">
-            <Button v-if="data.status !== 'Removed' && (data.status === 'Pending' || isOpen)" label="Remover" size="small" text severity="danger" @click="askRemove(data)" />
-          </template>
-        </Column>
-      </DataTable>
-    </section>
 
     <Dialog v-model:visible="removeDialog" modal :header="removing ? `Remover ${removing.description}` : 'Remover compra'" :style="{ width: '28rem' }">
       <form class="form-grid" @submit.prevent="confirmRemove">
@@ -783,6 +808,10 @@ const adjustmentRows = computed(() =>
 .add-row.compact {
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   align-items: end;
+}
+
+.removal-reason {
+  display: block;
 }
 
 .rules {
