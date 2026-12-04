@@ -13,7 +13,7 @@ internal sealed class ImportRuleConfiguration : IEntityTypeConfiguration<ImportR
         builder.Property(r => r.Id).ValueGeneratedNever();
 
         builder.Property(r => r.Pattern).HasMaxLength(100).IsRequired();
-        builder.HasIndex(r => r.Pattern).IsUnique();
+        builder.HasIndex(RepFinanceDbContext.HouseIdColumn, nameof(ImportRule.Pattern)).IsUnique();
         builder.Property(r => r.Category).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(r => r.Description).HasMaxLength(200);
         builder.Property(r => r.Ignore).IsRequired().HasDefaultValue(false);

@@ -26,10 +26,16 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 
-    public RepFinanceDbContext CreateContext() =>
+    /// <summary>The house every repository test works in (created by <see cref="IntegrationTestBase"/>).</summary>
+    public static readonly Guid TestHouseId = Guid.Parse("0190a000-0000-7000-8000-000000000001");
+
+    public RepFinanceDbContext CreateContext(Guid? houseId = null) =>
         new(new DbContextOptionsBuilder<RepFinanceDbContext>()
-            .UseNpgsql(_container.GetConnectionString())
-            .Options);
+                .UseNpgsql(_container.GetConnectionString())
+                .Options,
+            new FixedHouse(houseId ?? TestHouseId));
+
+    private sealed record FixedHouse(Guid? HouseId) : RepFinance.Application.Common.ICurrentHouse;
 }
 
 [CollectionDefinition(Name)]

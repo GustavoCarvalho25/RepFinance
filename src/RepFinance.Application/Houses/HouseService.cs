@@ -1,0 +1,67 @@
+using RepFinance.Application.Common;
+using RepFinance.Domain.Entities;
+using RepFinance.Domain.Enums;
+using RepFinance.Domain.Repositories;
+using RepFinance.Domain.SeedWork;
+
+namespace RepFinance.Application.Houses;
+
+/// <param name="Role">The caller's role in the house; null when a platform admin sees a house they are not a member of.</param>
+public sealed record HouseDto(Guid Id, string Name, string Slug, string? Role, int MemberCount);
+
+public sealed record CreateHouseRequest(string Name);
+
+public sealed record RenameHouseRequest(string Name);
+
+public sealed class HouseService(IHouseRepository houses, IUnitOfWork unitOfWork, ICurrentUser currentUser, TimeProvider clock)
+{
+    /// <summary>The caller's houses; a platform admin sees every house.</summary>
+    public async Task<IReadOnlyList<HouseDto>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        var userId = RequireUser();
+        var list = await houses.ListAsync(currentUser.IsPlatformAdmin ? null : userId, cancellationToken);
+        return list.Select(h => ToDto(h, userId)).OrderBy(h => h.Role is null).ThenBy(h => h.Name, StringComparer.CurrentCulture).ToList();
+    }
+
+    /// <summary>Anyone with an active account can create a house and becomes its treasurer.</summary>
+    public async Task<HouseDto> CreateAsync(CreateHouseRequest request, CancellationToken cancellationToken = default)
+    {
+        var userId = RequireUser();
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Name);
+
+        var slug = await UniqueSlugAsync(House.SlugFrom(request.Name), cancellationToken);
+        var house = new House(request.Name, slug, clock.GetUtcNow());
+        house.AddMember(userId, HouseRole.Treasurer);
+
+        houses.Add(house);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return ToDto(house, userId);
+    }
+
+    public async Task<HouseDto> RenameAsync(Guid houseId, RenameHouseRequest request, CancellationToken cancellationToken = default)
+    {
+        var userId = RequireUser();
+        var house = await houses.GetByIdAsync(houseId, cancellationToken)
+            ?? throw new NotFoundException($"House {houseId} was not found.");
+
+        if (!currentUser.IsPlatformAdmin && house.RoleOf(userId) != HouseRole.Treasurer)
+            throw new ForbiddenException("Only the house's treasurers can rename it.");
+
+        house.Rename(request.Name);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return ToDto(house, userId);
+    }
+
+    private async Task<string> UniqueSlugAsync(string slug, CancellationToken cancellationToken)
+    {
+        var candidate = slug;
+        for (var n = 2; await houses.SlugExistsAsync(candidate, cancellationToken); n++)
+            candidate = $"{slug}-{n}";
+        return candidate;
+    }
+
+    private Guid RequireUser() => currentUser.UserId ?? throw new ForbiddenException("Sign in first.");
+
+    private static HouseDto ToDto(House house, Guid userId) =>
+        new(house.Id, house.Name, house.Slug, house.RoleOf(userId)?.ToString(), house.Members.Count);
+}

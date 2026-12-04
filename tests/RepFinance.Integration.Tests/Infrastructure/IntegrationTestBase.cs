@@ -10,13 +10,18 @@ namespace RepFinance.Integration.Tests.Infrastructure;
 [Collection(PostgresCollection.Name)]
 public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifetime
 {
-    protected RepFinanceDbContext CreateContext() => fixture.CreateContext();
+    protected RepFinanceDbContext CreateContext(Guid? houseId = null) => fixture.CreateContext(houseId);
 
     public async Task InitializeAsync()
     {
         await using var context = CreateContext();
         await context.Database.ExecuteSqlRawAsync(
-            """TRUNCATE TABLE "BillingPeriods", "Residents", "Rooms", "RecurringExpenses", "ImportRules" CASCADE;""");
+            """TRUNCATE TABLE "BillingPeriods", "Residents", "Rooms", "RecurringExpenses", "ImportRules", "Houses", "AspNetUsers" CASCADE;""");
+
+        // Every house-owned row needs its house
+        await context.Database.ExecuteSqlRawAsync(
+            """INSERT INTO "Houses" ("Id", "Name", "Slug", "CreatedAt") VALUES ({0}, 'Casa de teste', 'casa-de-teste', now())""",
+            PostgresFixture.TestHouseId);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
