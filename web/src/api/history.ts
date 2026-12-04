@@ -12,8 +12,6 @@ import type {
 export interface ImportChoices {
   names: { name: string; action: ImportAction; residentId?: string | null; newName?: string | null }[]
   categories: { description: string; category: ExpenseCategory }[]
-  kittyPerResident: number | null
-  kittyFrom: string | null
 }
 
 export const historyApi = {

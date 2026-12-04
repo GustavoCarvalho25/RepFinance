@@ -5,7 +5,6 @@ import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
-import InputNumber from 'primevue/inputnumber'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import StatementFilePicker from '../StatementFilePicker.vue'
@@ -28,11 +27,7 @@ interface NameRow extends AliasRow {
   months: string
 }
 const names = ref<NameRow[]>([])
-const kitty = ref<number | null>(null)
-const kittyFrom = ref<string | null>(null)
-const monthOptions = computed(() =>
-  (preview.value?.months ?? []).filter((m) => m.outcome === 'Closed').map((m) => ({ value: m.referenceMonth, label: formatMonth(m.referenceMonth) })),
-)
+
 const categories = ref<{ description: string; count: number; total: number; category: ExpenseCategory }[]>([])
 
 onMounted(async () => {
@@ -84,8 +79,6 @@ async function read(selected: File) {
   if (!loaded) return
 
   preview.value = loaded
-  kitty.value = loaded.kittyPerResident ?? 0
-  kittyFrom.value = loaded.kittyFrom
   names.value = loaded.names.map((n) => ({
     name: n.name,
     months: n.firstMonth && n.lastMonth ? `${formatMonth(n.firstMonth)} a ${formatMonth(n.lastMonth)} (${n.monthCount})` : '—',
@@ -116,8 +109,6 @@ async function importNow() {
   const choices: ImportChoices = {
     names: toMappings(names.value),
     categories: categories.value.map((c) => ({ description: c.description, category: c.category })),
-    kittyPerResident: kitty.value ?? 0,
-    kittyFrom: kittyFrom.value,
   }
   const imported = await run(() => historyApi.importSpreadsheet(selectedFile, choices), 'Planilha importada')
   if (imported) {
@@ -143,8 +134,9 @@ const categoryRows = computed(() =>
 <template>
   <div class="panel-header">
     <p>
-      Traz o histórico da planilha antiga: quanto cada um pagou (aba 4) e as despesas de cada mês (aba 1). Meses que já
-      existem aqui não são alterados. No Google Sheets: Arquivo → Fazer download → Microsoft Excel (.xlsx).
+      Traz o histórico da planilha: os meses e as contas de cada um (aba 2), quem morava em cada mês e quanto pagou (aba 4),
+      quartos e moradores atuais (aba 3) e as compras do mês que está fechando (último bloco da aba 1). Meses que já existem
+      aqui não são alterados. No Google Sheets: Arquivo → Fazer download → Microsoft Excel (.xlsx).
     </p>
     <StatementFilePicker label="Escolher planilha" accept=".xlsx" :loading="busy && !preview" @selected="read" />
   </div>
@@ -159,8 +151,9 @@ const categoryRows = computed(() =>
     <section>
       <h3>O que vai entrar</h3>
       <p class="muted">
-        <template v-if="preview.paymentsFrom">Pagamentos de {{ formatMonth(preview.paymentsFrom) }} a {{ formatMonth(preview.paymentsTo!) }}. </template>
-        <template v-if="preview.expensesFrom">Despesas de {{ formatMonth(preview.expensesFrom) }} a {{ formatMonth(preview.expensesTo!) }}.</template>
+        <template v-if="preview.expensesFrom">Meses de {{ formatMonth(preview.expensesFrom) }} a {{ formatMonth(preview.expensesTo!) }} (aba 2). </template>
+        <template v-if="preview.paymentsFrom">Moradores de {{ formatMonth(preview.paymentsFrom) }} a {{ formatMonth(preview.paymentsTo!) }} (aba 4).</template>
+        Cada mês fecha igual à aba 2: o que os moradores pagaram soma o Arrecadado e as contas somam o Gasto Total.
       </p>
       <dl class="totals">
         <div><dt>Meses fechados</dt><dd>{{ counts.closed }}</dd></div>
@@ -169,8 +162,8 @@ const categoryRows = computed(() =>
         <div><dt>Moradores novos</dt><dd>{{ newResidents }}</dd></div>
       </dl>
       <p v-if="counts.open" class="muted">
-        Mês aberto é o que tem despesas mas ainda não tem quanto cada um pagou: termine no Fechamento (coloque os moradores e
-        confira quem pagou cada compra, que vem escrito na descrição).
+        O mês aberto é o que ainda não tem Arrecadado na aba 2. Ele entra com as compras do último bloco da aba 1 e os
+        moradores nos quartos da aba 3: confira no Fechamento e publique.
       </p>
     </section>
 
@@ -237,26 +230,6 @@ const categoryRows = computed(() =>
           </template>
         </Column>
       </DataTable>
-    </section>
-
-    <section>
-      <h3>Caixinha e multas</h3>
-      <p class="muted">
-        A aba 4 guarda só a parte de cada um nas contas. O que a pessoa transferiu foi o TOTAL da aba 3: essa parte + caixinha
-        + multas − o que ela comprou para a rep. Para o histórico ficar igual ao que entrou na conta, a caixinha é somada em
-        cada mês a partir do mês escolhido.
-        <template v-if="preview.fineCount"> {{ preview.fineCount }} multa(s) da aba 1 também entram.</template>
-      </p>
-      <div class="kitty-row">
-        <div class="field">
-          <label for="import-kitty">Caixinha por morador</label>
-          <InputNumber v-model="kitty" input-id="import-kitty" mode="currency" currency="BRL" locale="pt-BR" :min="0" />
-        </div>
-        <div class="field">
-          <label for="import-kitty-from">Cobrada a partir de</label>
-          <Select v-model="kittyFrom" input-id="import-kitty-from" :options="monthOptions" option-label="label" option-value="value" filter />
-        </div>
-      </div>
     </section>
 
     <section v-if="preview.rooms.length">
@@ -359,13 +332,6 @@ h3 {
 
 .suggest:hover {
   background: #ebdff4;
-}
-
-.kitty-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-top: 0.75rem;
 }
 
 .to-create {

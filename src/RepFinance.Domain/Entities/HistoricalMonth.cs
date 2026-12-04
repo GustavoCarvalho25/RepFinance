@@ -18,14 +18,13 @@ public sealed record HistoricalMonth(
     public BillingSettings? Settings { get; init; }
 }
 
-/// <param name="Share">Their part of the month's expenses, as the spreadsheet recorded it (tab 4: no kitty, no discounts).</param>
-/// <param name="Reimbursements">What they bought for the house themselves, discounted from what they pay.</param>
-/// <param name="Kitty">"Caixinha" charged that month.</param>
-/// <param name="Fines">"Multa" lines of the month.</param>
-public sealed record HistoricalResident(Guid ResidentId, string Name, Money Share, Money Reimbursements, Money Kitty, Money Fines)
+/// <param name="Share">Their share of the month (tab 4).</param>
+/// <param name="Kitty">What they paid on top of the share (mostly the "caixinha"), so the month adds up to what was collected.</param>
+/// <param name="Discounts">What they paid below the share, when the month collected less than the shares.</param>
+public sealed record HistoricalResident(Guid ResidentId, string Name, Money Share, Money Kitty, Money Discounts)
 {
-    /// <summary>What they actually transferred: the "TOTAL" of tab 3 minus discounts.</summary>
-    public Money AmountDue => Share + Kitty + Fines - Reimbursements;
+    /// <summary>What they actually paid.</summary>
+    public Money AmountDue => Share + Kitty - Discounts;
 }
 
 /// <param name="PaidByResidentId">Null when paid from the house account.</param>
