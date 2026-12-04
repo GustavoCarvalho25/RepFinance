@@ -26,7 +26,8 @@ export const purchasesApi = {
 
 export interface InviteInfo {
   houseName: string
-  residentName: string
+  /** null for a general house invite */
+  residentName: string | null
   usable: boolean
 }
 
@@ -34,6 +35,10 @@ export const invitesApi = {
   /** Treasurer: a 7-day link for one resident. */
   async create(residentId: string) {
     return (await http.post<{ token: string; expiresAt: string }>(`/api/residents/${residentId}/invite`)).data
+  },
+  /** Treasurer: a 7-day general link to the house; whoever joins waits as a guest until linked to a resident. */
+  async createForHouse() {
+    return (await http.post<{ token: string; expiresAt: string }>('/api/house-invites')).data
   },
   async info(token: string) {
     return (await http.get<InviteInfo>(`/api/invites/${token}`)).data
@@ -47,7 +52,7 @@ export interface HouseMember {
   userId: string
   name: string
   email: string
-  role: 'Treasurer' | 'Resident'
+  role: 'Treasurer' | 'Resident' | 'Guest'
   residentId: string | null
   residentName: string | null
 }

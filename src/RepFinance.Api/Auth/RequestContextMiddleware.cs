@@ -52,7 +52,9 @@ internal sealed class RequestContextMiddleware(RequestDelegate next, ILogger<Req
 
             // Treasurers (and platform admins) open everything; residents only the endpoints of the resident portal
             var residentAllowed = http.GetEndpoint()?.Metadata.GetMetadata<ResidentAllowedMetadata>() is not null;
-            var allowed = role == HouseRole.Treasurer || context.IsPlatformAdmin || (role == HouseRole.Resident && residentAllowed);
+            // A guest reaches the portal only to read "wait for the treasurer" (the portal itself needs a resident link)
+            var allowed = role == HouseRole.Treasurer || context.IsPlatformAdmin
+                || ((role is HouseRole.Resident or HouseRole.Guest) && residentAllowed);
             if (!allowed)
             {
                 await Deny(http, StatusCodes.Status403Forbidden, "Você não tem acesso a esta casa.");

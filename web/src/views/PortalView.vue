@@ -93,7 +93,7 @@ const statusLabels: Record<PurchaseStatus, { label: string; severity: 'success' 
     <template v-if="session.house?.role !== 'Resident'">
       Em <RouterLink :to="{ name: 'settings' }">Configurações → Moradores</RouterLink>, use "Vincular conta" no seu morador.
     </template>
-    <template v-else>Peça para quem cuida das contas vincular a sua conta.</template>
+    <template v-else>Quem cuida das contas precisa ligar a sua conta ao seu cadastro de morador. Assim que fizer, esta página mostra o seu mês.</template>
   </Message>
 
   <template v-else-if="portal">

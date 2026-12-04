@@ -25,7 +25,7 @@ const busy = ref(false)
 onMounted(async () => {
   try {
     info.value = await invitesApi.info(props.token)
-    form.value.name = info.value.residentName
+    form.value.name = info.value.residentName ?? ''
   } catch (e) {
     loadError.value = errorMessage(e)
   }
@@ -63,9 +63,13 @@ async function accept() {
 
       <template v-else-if="info">
         <h1>{{ info.houseName }}</h1>
-        <p class="muted">
+        <p v-if="info.residentName" class="muted">
           Você foi convidado como <strong>{{ info.residentName }}</strong>. Com a conta, você vê quanto deve no mês e lança o que
           comprou para a casa.
+        </p>
+        <p v-else class="muted">
+          Você foi convidado para a casa. Depois de entrar, quem cuida das contas liga a sua conta ao seu cadastro de morador; até lá,
+          você só vê um aviso de espera.
         </p>
 
         <SelectButton

@@ -21,14 +21,14 @@ const residentLinks = [{ name: 'portal', label: 'Minha conta', icon: 'pi pi-user
 
 const session = useSession()
 /** Residents only have their own page; treasurers (and platform admins) have everything. */
-const links = computed(() => (session.house?.role === 'Resident' ? residentLinks : treasurerLinks))
+const links = computed(() => (session.house?.role === 'Resident' || session.house?.role === 'Guest' ? residentLinks : treasurerLinks))
 const router = useRouter()
 const route = useRoute() // before anything below reads it (the colour watcher runs immediately)
 
 /** Switching house keeps the same screen (fechamento of one house → fechamento of the other). */
 function switchHouse(houseId: string) {
   const target = session.houses.find((h) => h.id === houseId)
-  if (target?.role === 'Resident') return router.push({ name: 'portal', params: { houseId } })
+  if (target?.role === 'Resident' || target?.role === 'Guest') return router.push({ name: 'portal', params: { houseId } })
   const name = typeof route.name === 'string' && treasurerLinks.some((l) => l.name === route.name) ? route.name : 'dashboard'
   // The month belongs to the previous house: the other house opens its own current month
   const params = name === 'closing' || name === 'settlement' ? { houseId, month: '' } : { houseId }

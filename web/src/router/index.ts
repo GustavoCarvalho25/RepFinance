@@ -93,7 +93,8 @@ router.beforeEach(async (to) => {
   if (to.name === 'home') {
     const id = session.preferredHouseId()
     if (!id) return { name: 'houses' }
-    const isResident = session.houses.find((h) => h.id === id)?.role === 'Resident'
+    const role = session.houses.find((h) => h.id === id)?.role
+    const isResident = role === 'Resident' || role === 'Guest'
     const next = isResident ? 'portal' : typeof to.query.next === 'string' ? to.query.next : 'dashboard'
     return { name: next, params: { houseId: id, ...(to.query.month && !isResident ? { month: String(to.query.month) } : {}) } }
   }
@@ -104,7 +105,7 @@ router.beforeEach(async (to) => {
     if (!house) return { name: 'houses' }
     session.selectHouse(houseId)
     // Residents only see their own page
-    if (house.role === 'Resident' && !to.meta.resident) return { name: 'portal', params: { houseId } }
+    if ((house.role === 'Resident' || house.role === 'Guest') && !to.meta.resident) return { name: 'portal', params: { houseId } }
   }
   return true
 })

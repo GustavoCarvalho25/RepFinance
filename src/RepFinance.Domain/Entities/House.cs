@@ -74,6 +74,20 @@ public sealed class House : Entity, IAggregateRoot
         _members.Add(new HouseMember(userId, role));
     }
 
+    /// <summary>A guest becomes a resident once linked to a resident record (and back to guest when unlinked).</summary>
+    public void ChangeRole(Guid userId, HouseRole role)
+    {
+        Guard.Against.EnumOutOfRange(role, nameof(role));
+        var index = _members.FindIndex(m => m.UserId == userId);
+        if (index < 0)
+            throw new DomainException("This person is not a member of the house.");
+
+        if (_members[index].Role == HouseRole.Treasurer && role != HouseRole.Treasurer && _members.Count(m => m.Role == HouseRole.Treasurer) == 1)
+            throw new DomainException("A house needs at least one treasurer.");
+
+        _members[index] = _members[index] with { Role = role };
+    }
+
     public void RemoveMember(Guid userId)
     {
         var member = _members.FirstOrDefault(m => m.UserId == userId)

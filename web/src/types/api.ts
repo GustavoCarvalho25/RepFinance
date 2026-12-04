@@ -328,7 +328,7 @@ export interface ImportResult {
 
 // ---------- accounts and houses ----------
 
-export type HouseRole = 'Treasurer' | 'Resident'
+export type HouseRole = 'Treasurer' | 'Resident' | 'Guest'
 
 export interface House {
   id: string

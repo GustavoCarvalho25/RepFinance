@@ -72,7 +72,7 @@ const linkUserId = ref<string | null>(null)
 const memberOptions = computed(() =>
   members.value.map((m) => ({
     value: m.userId,
-    label: `${m.name}${m.userId === session.me?.id ? ' (você)' : ''}${m.residentName ? `, hoje é ${m.residentName}` : ''}`,
+    label: `${m.name}${m.userId === session.me?.id ? ' (você)' : ''}${m.role === 'Guest' ? ' (aguardando)' : ''}${m.residentName ? `, hoje é ${m.residentName}` : ''}`,
   })),
 )
 
@@ -102,14 +102,17 @@ async function unlink(resident: Resident) {
 // ---------- invite to the portal ----------
 
 const inviteDialog = ref(false)
-const invite = ref<{ resident: Resident; url: string; expiresAt: string } | null>(null)
+const invite = ref<{ resident: Resident | null; url: string; expiresAt: string } | null>(null)
 
-async function createInvite(resident: Resident) {
-  const link = await run(() => invitesApi.create(resident.id))
+async function createInvite(resident: Resident | null) {
+  const link = await run(() => (resident ? invitesApi.create(resident.id) : invitesApi.createForHouse()))
   if (!link) return
   invite.value = { resident, url: `${window.location.origin}/convite/${link.token}`, expiresAt: link.expiresAt }
   inviteDialog.value = true
 }
+
+/** People who joined through the general link and wait for a resident. */
+const waiting = computed(() => members.value.filter((m) => m.role === 'Guest'))
 
 const copied = ref(false)
 async function copyInvite() {
@@ -121,7 +124,11 @@ async function copyInvite() {
 
 const whatsAppUrl = computed(() =>
   invite.value
-    ? `https://wa.me/?text=${encodeURIComponent(`Oi, ${invite.value.resident.name}! Este é o seu acesso às contas da casa: ${invite.value.url}`)}`
+    ? `https://wa.me/?text=${encodeURIComponent(
+        invite.value.resident
+          ? `Oi, ${invite.value.resident.name}! Este é o seu acesso às contas da casa: ${invite.value.url}`
+          : `Entre nas contas da casa por este link: ${invite.value.url}`,
+      )}`
     : '#',
 )
 
@@ -135,7 +142,16 @@ const rows = computed(() =>
 <template>
   <div class="panel-header">
     <p>Quem saiu da rep fica no histórico; só não entra nos próximos meses.</p>
-    <Button label="Novo morador" icon="pi pi-plus" @click="edit(null)" />
+    <span class="actions">
+      <Button label="Convidar para a casa" icon="pi pi-link" severity="secondary" outlined @click="createInvite(null)" />
+      <Button label="Novo morador" icon="pi pi-plus" @click="edit(null)" />
+    </span>
+  </div>
+
+  <div v-if="waiting.length" class="waiting">
+    <strong>Aguardando vínculo:</strong>
+    <span v-for="m in waiting" :key="m.userId" class="muted">{{ m.name }} ({{ m.email }})</span>
+    <small class="muted">Use "Vincular conta" no morador de cada um.</small>
   </div>
 
   <DataTable :value="rows" data-key="id" size="small" v-model:filters="filters" filter-display="row">
@@ -196,11 +212,15 @@ const rows = computed(() =>
     </template>
   </Dialog>
 
-  <Dialog v-model:visible="inviteDialog" modal :header="invite ? `Convite para ${invite.resident.name}` : 'Convite'" :style="{ width: '32rem' }">
+  <Dialog v-model:visible="inviteDialog" modal :header="invite?.resident ? `Convite para ${invite.resident.name}` : 'Convite para a casa'" :style="{ width: '32rem' }">
     <div v-if="invite" class="form-grid">
-      <p class="muted">
+      <p v-if="invite.resident" class="muted">
         Mande este link para {{ invite.resident.name }}. Com ele, a pessoa cria a conta e vê só a parte dela: quanto deve, o histórico e as
         compras que lançar. Vale até {{ formatDateTime(invite.expiresAt) }} e funciona uma vez.
+      </p>
+      <p v-else class="muted">
+        Link para uma pessoa entrar na casa. Ela fica aguardando, sem ver nada, até você ligar a conta dela a um morador em "Vincular conta".
+        Vale até {{ formatDateTime(invite.expiresAt) }} e funciona uma vez.
       </p>
       <InputText :model-value="invite.url" readonly fluid aria-label="Link do convite" @focus="($event.target as HTMLInputElement).select()" />
       <div class="actions">
@@ -232,6 +252,17 @@ const rows = computed(() =>
 </template>
 
 <style scoped>
+.waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-control);
+  background: var(--jabuticaba-soft);
+}
+
 .access {
   display: inline-flex;
   align-items: center;
