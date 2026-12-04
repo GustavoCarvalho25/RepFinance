@@ -38,7 +38,7 @@ export const invitesApi = {
   },
   /** Treasurer: a 7-day general link to the house; whoever joins waits as a guest until linked to a resident. */
   async createForHouse() {
-    return (await http.post<{ token: string; expiresAt: string }>('/api/invites')).data
+    return (await http.post<{ token: string; expiresAt: string }>('/api/house-invites')).data
   },
   async info(token: string) {
     return (await http.get<InviteInfo>(`/api/invites/${token}`)).data

@@ -44,7 +44,7 @@ internal static class InviteEndpoints
             .WithTags("Invites")
             .WithSummary("Creates a 7-day link for a resident to get access to the portal");
 
-        house.MapPost("/invites", async (RepFinanceDbContext db, ICurrentHouse currentHouse, TimeProvider clock) =>
+        house.MapPost("/house-invites", async (RepFinanceDbContext db, ICurrentHouse currentHouse, TimeProvider clock) =>
             {
                 var token = NewToken();
                 var invite = new HouseInvite(currentHouse.HouseId!.Value, null, Hash(token), clock.GetUtcNow(), ValidFor);

@@ -100,7 +100,7 @@ public class ResidentPortalTests(ApiFactory factory) : ApiTestBase(factory)
     {
         // Arrange
         var caio = await PostAsync<ResidentDto>("/api/residents", new { name = "Caio" });
-        var link = await PostAsync<InviteLinkDto>("/api/invites");
+        var link = await PostAsync<InviteLinkDto>("/api/house-invites");
         var guest = NewClient(new HouseRouteHandler { HouseId = HouseId });
 
         // Act 1: someone joins through the general link
