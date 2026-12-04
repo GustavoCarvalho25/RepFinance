@@ -49,8 +49,8 @@ function onOpened(period: BillingPeriod) {
 
 // Only months with calculated values (published or closed) go into the charts
 const history = computed(() => dashboard.value?.months.filter((m) => m.status !== 'Open') ?? [])
-const latestClosed = computed(() => history.value.at(-1))
-const previousClosed = computed(() => history.value.at(-2))
+const latestClosed = computed(() => history.value[history.value.length - 1])
+const previousClosed = computed(() => history.value[history.value.length - 2])
 
 const categories = computed(() => {
   const present = new Set(history.value.flatMap((m) => m.byCategory.map((c) => c.category)))
