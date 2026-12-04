@@ -69,10 +69,22 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
             statement.Property(s => s.RoomName).HasMaxLength(100).IsRequired();
         });
 
+        builder.OwnsMany(b => b.ExpectedExpenses, expected =>
+        {
+            expected.ToTable("ExpectedExpenses");
+            expected.WithOwner().HasForeignKey(ForeignKey);
+            expected.Property<int>("Id");
+            expected.HasKey("Id");
+
+            expected.Property(x => x.Description).HasMaxLength(200).IsRequired();
+            expected.Property(x => x.Category).HasConversion<string>().HasMaxLength(30).IsRequired();
+        });
+
         // The collections are read-only properties; EF writes through the private backing fields.
         builder.Navigation(b => b.Expenses).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(b => b.Adjustments).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(b => b.Occupancies).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(b => b.Statements).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(b => b.ExpectedExpenses).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

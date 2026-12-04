@@ -25,6 +25,8 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
             .HasDefaultValue(ExpenseSource.Manual);
         builder.Property(e => e.ExternalReference).HasMaxLength(64);
 
+        builder.Property(e => e.RecurringExpenseId);
+
         // Fast "was this statement line already imported?" lookups
         builder.HasIndex(e => e.ExternalReference);
     }

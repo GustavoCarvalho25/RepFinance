@@ -21,6 +21,7 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     private readonly List<Occupancy> _occupancies = [];
     private readonly List<Adjustment> _adjustments = [];
     private readonly List<ResidentStatement> _statements = [];
+    private readonly List<ExpectedExpense> _expectedExpenses = [];
 
     public ReferenceMonth ReferenceMonth { get; private set; }
     public BillingPeriodStatus Status { get; private set; }
@@ -30,6 +31,13 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     public IReadOnlyCollection<Expense> Expenses => _expenses.AsReadOnly();
     public IReadOnlyCollection<Occupancy> Occupancies => _occupancies.AsReadOnly();
     public IReadOnlyCollection<Adjustment> Adjustments => _adjustments.AsReadOnly();
+
+    /// <summary>Recurring bills without default amount that this month waits for (pending or already filled).</summary>
+    public IReadOnlyCollection<ExpectedExpense> ExpectedExpenses => _expectedExpenses.AsReadOnly();
+
+    /// <summary>Expected bills that still have no expense. Publishing is blocked while there is any.</summary>
+    public IReadOnlyList<ExpectedExpense> PendingExpenses =>
+        _expectedExpenses.Where(x => !_expenses.Any(e => e.RecurringExpenseId == x.RecurringExpenseId)).ToList();
 
     /// <summary>Empty while open. Filled (and frozen) when the period is published.</summary>
     public IReadOnlyCollection<ResidentStatement> Statements => _statements.AsReadOnly();
@@ -93,7 +101,8 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         Money amount,
         Guid? paidByResidentId = null,
         ExpenseSource source = ExpenseSource.Manual,
-        string? externalReference = null)
+        string? externalReference = null,
+        Guid? recurringExpenseId = null)
     {
         EnsureIsOpen();
         EnsurePayerLivesHere(paidByResidentId);
@@ -101,9 +110,51 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         if (externalReference is not null && _expenses.Any(e => e.ExternalReference == externalReference.Trim()))
             throw new DomainException("This bank statement line was already imported in this billing period.");
 
-        var expense = new Expense(category, description, amount, paidByResidentId, source, externalReference);
+        var expense = new Expense(category, description, amount, paidByResidentId, source, externalReference, recurringExpenseId);
         _expenses.Add(expense);
         return expense;
+    }
+
+    /// <summary>Registers a recurring bill without default amount: it shows as pending until filled.</summary>
+    public void ExpectExpense(RecurringExpense recurringExpense)
+    {
+        Guard.Against.Null(recurringExpense, nameof(recurringExpense));
+        EnsureIsOpen();
+
+        if (_expectedExpenses.Any(x => x.RecurringExpenseId == recurringExpense.Id))
+            return;
+
+        _expectedExpenses.Add(new ExpectedExpense(recurringExpense.Id, recurringExpense.Description, recurringExpense.Category));
+    }
+
+    /// <summary>
+    /// Informs this month's amount of a pending bill (typed in the modal, or taken from a bank statement line).
+    /// If the expense is removed later, the bill becomes pending again.
+    /// </summary>
+    public Expense FillPendingExpense(Guid recurringExpenseId, Money amount, Guid? paidByResidentId = null, string? externalReference = null)
+    {
+        var pending = PendingExpenses.FirstOrDefault(x => x.RecurringExpenseId == recurringExpenseId)
+            ?? throw new DomainException("This bill is not pending in this billing period.");
+
+        return AddExpense(
+            pending.Category,
+            pending.Description,
+            amount,
+            paidByResidentId,
+            externalReference is null ? ExpenseSource.Recurring : ExpenseSource.BankStatement,
+            externalReference,
+            recurringExpenseId);
+    }
+
+    /// <summary>"This bill did not come this month": stops waiting for it.</summary>
+    public void DismissExpectedExpense(Guid recurringExpenseId)
+    {
+        EnsureIsOpen();
+
+        var expected = _expectedExpenses.FirstOrDefault(x => x.RecurringExpenseId == recurringExpenseId)
+            ?? throw new DomainException("This bill is not expected in this billing period.");
+
+        _expectedExpenses.Remove(expected);
     }
 
     public Expense UpdateExpense(Guid expenseId, ExpenseCategory category, string description, Money amount, Guid? paidByResidentId)
@@ -160,6 +211,11 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
 
         if (!Rent.IsPositive)
             throw new DomainException($"Add the rent expense before publishing {ReferenceMonth}.");
+
+        var pending = PendingExpenses;
+        if (pending.Count > 0)
+            throw new DomainException(
+                $"Fill in the pending bills before publishing: {string.Join(", ", pending.Select(p => p.Description))}.");
 
         var statements = PreviewStatements();
 

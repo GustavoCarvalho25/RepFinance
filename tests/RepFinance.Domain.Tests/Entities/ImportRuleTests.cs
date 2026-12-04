@@ -38,7 +38,15 @@ public class ImportRuleTests
         var housekeeper = new RecurringExpense("Fátima", ExpenseCategory.Housekeeping, new Money(600m));
         housekeeper.IsActive.Should().BeTrue();
 
-        var act = () => housekeeper.Update("Fátima", ExpenseCategory.Housekeeping, Money.Zero);
+        var act = () => housekeeper.Update("Fátima", ExpenseCategory.Housekeeping, new Money(-1m));
         act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void RecurringExpense_WithZeroAmount_ShouldHaveNoDefault()
+    {
+        var electricity = new RecurringExpense("Luz", ExpenseCategory.Electricity, Money.Zero);
+
+        electricity.DefaultAmount.Should().BeNull();
     }
 }

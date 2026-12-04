@@ -44,7 +44,12 @@ internal static class BillingPeriodMapper
                     e.PaidByResidentId,
                     e.PaidByResidentId is { } id ? names.GetValueOrDefault(id) : null,
                     e.Source.ToString(),
-                    e.ExternalReference))
+                    e.ExternalReference,
+                    e.RecurringExpenseId))
+                .ToList(),
+            PendingExpenses: period.PendingExpenses
+                .OrderBy(p => p.Description)
+                .Select(p => new PendingExpenseDto(p.RecurringExpenseId, p.Description, p.Category.ToString()))
                 .ToList(),
             Adjustments: period.Adjustments
                 .OrderBy(a => names.GetValueOrDefault(a.ResidentId))

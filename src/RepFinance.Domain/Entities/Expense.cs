@@ -24,6 +24,9 @@ public sealed class Expense : Entity
     /// <summary>Identifies the bank statement line it came from, so the same line is never imported twice.</summary>
     public string? ExternalReference { get; private set; }
 
+    /// <summary>The recurring expense this one was created from (or fulfils, when it was pending).</summary>
+    public Guid? RecurringExpenseId { get; private set; }
+
     public bool IsRent => Category == ExpenseCategory.Rent;
     public bool WasPaidByResident => PaidByResidentId.HasValue;
 
@@ -33,12 +36,14 @@ public sealed class Expense : Entity
         Money amount,
         Guid? paidByResidentId,
         ExpenseSource source = ExpenseSource.Manual,
-        string? externalReference = null)
+        string? externalReference = null,
+        Guid? recurringExpenseId = null)
     {
         Guard.Against.EnumOutOfRange(source, nameof(source));
         Description = null!; // set by Update below
         Source = source;
         ExternalReference = string.IsNullOrWhiteSpace(externalReference) ? null : externalReference.Trim();
+        RecurringExpenseId = recurringExpenseId;
 
         Update(category, description, amount, paidByResidentId);
     }

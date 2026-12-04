@@ -24,6 +24,7 @@ public sealed record BillingPeriodDto(
     decimal TotalExpenses,
     IReadOnlyList<OccupancyDto> Occupancies,
     IReadOnlyList<ExpenseDto> Expenses,
+    IReadOnlyList<PendingExpenseDto> PendingExpenses,
     IReadOnlyList<AdjustmentDto> Adjustments,
     bool StatementsArePreview,
     IReadOnlyList<StatementDto> Statements,
@@ -40,7 +41,11 @@ public sealed record ExpenseDto(
     Guid? PaidByResidentId,
     string? PaidByResidentName,
     string Source,
-    string? ExternalReference);
+    string? ExternalReference,
+    Guid? RecurringExpenseId);
+
+/// <summary>A recurring bill without default amount still waiting for this month's value.</summary>
+public sealed record PendingExpenseDto(Guid RecurringExpenseId, string Description, string Category);
 
 public sealed record AdjustmentDto(Guid Id, Guid ResidentId, string ResidentName, string Type, decimal Amount, string Reason);
 
@@ -72,12 +77,17 @@ public sealed record AssignResidentRequest(Guid ResidentId, Guid RoomId);
 
 /// <param name="PaidByResidentId">Who paid it out of their own pocket. Null when paid from the house account.</param>
 /// <param name="ExternalReference">Reference of the bank statement line (from the statement upload), when imported.</param>
+/// <param name="RecurringExpenseId">Set it to fill a PENDING bill with this line (category and description come from the bill).</param>
 public sealed record AddExpenseRequest(
     ExpenseCategory Category,
     string Description,
     decimal Amount,
     Guid? PaidByResidentId = null,
-    string? ExternalReference = null);
+    string? ExternalReference = null,
+    Guid? RecurringExpenseId = null);
+
+/// <summary>Body of the "fill pending bill" modal.</summary>
+public sealed record FillPendingExpenseRequest(decimal Amount, Guid? PaidByResidentId = null);
 
 public sealed record UpdateExpenseRequest(ExpenseCategory Category, string Description, decimal Amount, Guid? PaidByResidentId = null);
 

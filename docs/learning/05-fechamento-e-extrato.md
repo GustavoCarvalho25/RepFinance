@@ -25,6 +25,20 @@ Abrir o mês ──► contas fixas entram sozinhas (valor padrão, Source = Rec
 As regras com nomes de pessoas (ex.: o PIX para a faxineira) você cadastra pela tela. Elas ficam no banco de dados,
 **nunca no código**: o repositório é público.
 
+## Contas pendentes (luz, água: valor muda todo mês)
+
+Uma conta fixa **sem valor padrão** (campo vazio ou 0 no cadastro) não vira despesa ao abrir o mês, porque o domínio
+continua recusando despesa de R$ 0. Ela vira um `ExpectedExpense`: o mês fica "esperando" aquela conta.
+
+- **Pendente** = esperada e sem nenhuma despesa apontando para ela (`Expense.RecurringExpenseId`).
+- Preencher pelo **modal**: `POST /billing-periods/{mes}/pending-expenses/{contaFixaId}` com `{ amount }`.
+- Preencher pelo **extrato**: na importação em lote, mande `recurringExpenseId` na linha (ex.: a linha da CPFL preenche
+  a "Luz").
+- **Não veio conta este mês**: `DELETE /billing-periods/{mes}/pending-expenses/{contaFixaId}`.
+- **Publicar fica bloqueado** enquanto houver pendente ("Fill in the pending bills before publishing: Luz, Água").
+- Remover a despesa que preencheu a pendente faz ela **voltar a ficar pendente**: a pendência é calculada, não um estado
+  guardado que poderia ficar inconsistente.
+
 ## Lendo o PDF do Itaú
 
 O PDF não tem "tabela": só palavras soltas com coordenadas. O `ItauStatementLayoutParser` reconstrói as linhas:

@@ -45,7 +45,12 @@ public sealed class BillingPeriodService(
         if (request.IncludeRecurringExpenses)
         {
             foreach (var recurring in await recurringExpenses.ListAsync(onlyActive: true, cancellationToken))
-                period.AddExpense(recurring.Category, recurring.Description, recurring.DefaultAmount, source: ExpenseSource.Recurring);
+            {
+                if (recurring.DefaultAmount is { } amount)
+                    period.AddExpense(recurring.Category, recurring.Description, amount, source: ExpenseSource.Recurring, recurringExpenseId: recurring.Id);
+                else
+                    period.ExpectExpense(recurring); // no default (e.g. electricity): shows as pending
+            }
         }
 
         billingPeriods.Add(period);
@@ -94,8 +99,24 @@ public sealed class BillingPeriodService(
             period => period.UpdateExpense(expenseId, request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId),
             cancellationToken);
 
+    public Task<BillingPeriodDto> FillPendingExpenseAsync(
+        string month, Guid recurringExpenseId, FillPendingExpenseRequest request, CancellationToken cancellationToken = default) =>
+        ChangeAsync(
+            month,
+            period => period.FillPendingExpense(recurringExpenseId, new Money(request.Amount), request.PaidByResidentId),
+            cancellationToken);
+
+    public Task<BillingPeriodDto> DismissPendingExpenseAsync(string month, Guid recurringExpenseId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(month, period => period.DismissExpectedExpense(recurringExpenseId), cancellationToken);
+
     private static void AddExpense(BillingPeriod period, AddExpenseRequest request)
     {
+        if (request.RecurringExpenseId is { } recurringExpenseId)
+        {
+            period.FillPendingExpense(recurringExpenseId, new Money(request.Amount), request.PaidByResidentId, request.ExternalReference);
+            return;
+        }
+
         var source = request.ExternalReference is null ? ExpenseSource.Manual : ExpenseSource.BankStatement;
         period.AddExpense(request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId, source, request.ExternalReference);
     }

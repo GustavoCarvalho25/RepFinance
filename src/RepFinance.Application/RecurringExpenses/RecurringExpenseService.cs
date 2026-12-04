@@ -13,7 +13,7 @@ public sealed class RecurringExpenseService(IRecurringExpenseRepository recurrin
 
     public async Task<RecurringExpenseDto> CreateAsync(SaveRecurringExpenseRequest request, CancellationToken cancellationToken = default)
     {
-        var expense = new RecurringExpense(request.Description, request.Category, new Money(request.DefaultAmount));
+        var expense = new RecurringExpense(request.Description, request.Category, ToMoney(request.DefaultAmount));
         if (!request.IsActive)
             expense.Deactivate();
 
@@ -26,7 +26,7 @@ public sealed class RecurringExpenseService(IRecurringExpenseRepository recurrin
     {
         var expense = await FindAsync(id, cancellationToken);
 
-        expense.Update(request.Description, request.Category, new Money(request.DefaultAmount));
+        expense.Update(request.Description, request.Category, ToMoney(request.DefaultAmount));
         if (request.IsActive) expense.Activate(); else expense.Deactivate();
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -39,6 +39,8 @@ public sealed class RecurringExpenseService(IRecurringExpenseRepository recurrin
         recurringExpenses.Remove(await FindAsync(id, cancellationToken));
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
+
+    private static Money? ToMoney(decimal? amount) => amount is { } value ? new Money(value) : null;
 
     private async Task<RecurringExpense> FindAsync(Guid id, CancellationToken cancellationToken) =>
         await recurringExpenses.GetByIdAsync(id, cancellationToken)

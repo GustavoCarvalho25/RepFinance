@@ -53,6 +53,15 @@ internal static class BillingPeriodEndpoints
                 TypedResults.Ok(await service.RemoveExpenseAsync(month, expenseId, ct)))
             .WithSummary("Removes an expense");
 
+        // Pending bills (recurring expenses without default amount, e.g. electricity)
+        group.MapPost("/{month}/pending-expenses/{recurringExpenseId:guid}", async (string month, Guid recurringExpenseId, FillPendingExpenseRequest request, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.FillPendingExpenseAsync(month, recurringExpenseId, request, ct)))
+            .WithSummary("Fills a pending bill with this month's amount (the modal in the closing table)");
+
+        group.MapDelete("/{month}/pending-expenses/{recurringExpenseId:guid}", async (string month, Guid recurringExpenseId, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.DismissPendingExpenseAsync(month, recurringExpenseId, ct)))
+            .WithSummary("The bill did not come this month: stop waiting for it");
+
         // Adjustments
         group.MapPost("/{month}/adjustments", async (string month, AddAdjustmentRequest request, BillingPeriodService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.AddAdjustmentAsync(month, request, ct)))
