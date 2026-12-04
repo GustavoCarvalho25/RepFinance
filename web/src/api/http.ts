@@ -20,3 +20,10 @@ export function errorMessage(error: unknown): string {
 
   return 'Erro inesperado.'
 }
+
+/** Sends a file as multipart/form-data in the "file" field (what the API endpoints expect). */
+export function fileForm(file: File): FormData {
+  const form = new FormData()
+  form.append('file', file)
+  return form
+}

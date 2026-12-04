@@ -1,0 +1,20 @@
+/** Portuguese texts for PrimeVue's own components (date picker, confirm dialog, empty tables). */
+export const ptBR = {
+  accept: 'Sim',
+  reject: 'Não',
+  cancel: 'Cancelar',
+  choose: 'Escolher',
+  upload: 'Enviar',
+  clear: 'Limpar',
+  apply: 'Aplicar',
+  today: 'Hoje',
+  emptyMessage: 'Nada por aqui',
+  emptyFilterMessage: 'Nada encontrado',
+  dayNames: ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'],
+  dayNamesShort: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
+  dayNamesMin: ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'],
+  monthNames: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
+  monthNamesShort: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
+  firstDayOfWeek: 0,
+  dateFormat: 'dd/mm/yy',
+}

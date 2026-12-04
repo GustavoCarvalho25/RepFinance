@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentMonth, formatCurrency, formatMonth, nextMonth, parseAmount } from './format'
+import { currentMonth, formatCurrency, formatDate, formatMonth, nextMonth, parseAmount, previousMonth, shortMonth } from './format'
 
 describe('formatMonth', () => {
   it('shows the month name and year', () => {
@@ -37,5 +37,23 @@ describe('parseAmount', () => {
 
   it('returns NaN for text', () => {
     expect(parseAmount('abc')).toBeNaN()
+  })
+})
+
+describe('previousMonth', () => {
+  it('rolls back to December of the previous year', () => {
+    expect(previousMonth('2027-01')).toBe('2026-12')
+  })
+})
+
+describe('formatDate', () => {
+  it('shows day and month without shifting the time zone', () => {
+    expect(formatDate('2026-12-05')).toBe('05/12')
+  })
+})
+
+describe('shortMonth', () => {
+  it('abbreviates for chart axes', () => {
+    expect(shortMonth('2026-09')).toBe('set/26')
   })
 })

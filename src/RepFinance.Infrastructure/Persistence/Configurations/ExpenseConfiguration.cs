@@ -22,7 +22,8 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.Property(e => e.PaidByResidentId);
         // Default for rows created before this column existed: they were all typed by hand.
         builder.Property(e => e.Source).HasConversion<string>().HasMaxLength(20).IsRequired()
-            .HasDefaultValue(ExpenseSource.Manual);
+            .HasDefaultValue(ExpenseSource.Manual)
+            .HasSentinel(ExpenseSource.Manual); // "Manual" is both the default and what EF may omit on insert
         builder.Property(e => e.ExternalReference).HasMaxLength(64);
 
         builder.Property(e => e.RecurringExpenseId);

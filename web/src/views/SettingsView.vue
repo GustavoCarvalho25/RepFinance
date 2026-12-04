@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import Tabs from 'primevue/tabs'
+import TabList from 'primevue/tablist'
+import Tab from 'primevue/tab'
+import TabPanels from 'primevue/tabpanels'
+import TabPanel from 'primevue/tabpanel'
+import ResidentsTab from '../components/settings/ResidentsTab.vue'
+import RoomsTab from '../components/settings/RoomsTab.vue'
+import RecurringExpensesTab from '../components/settings/RecurringExpensesTab.vue'
+import ImportRulesTab from '../components/settings/ImportRulesTab.vue'
+</script>
+
+<template>
+  <header class="page-header">
+    <div>
+      <h1>Configurações</h1>
+      <p>O que se repete todo mês. As mudanças valem para os próximos meses; meses já publicados não mudam.</p>
+    </div>
+  </header>
+
+  <Tabs value="residents" class="panel settings">
+    <TabList>
+      <Tab value="residents">Moradores</Tab>
+      <Tab value="rooms">Quartos e notas</Tab>
+      <Tab value="recurring">Contas fixas</Tab>
+      <Tab value="rules">Regras do extrato</Tab>
+    </TabList>
+    <TabPanels>
+      <TabPanel value="residents"><ResidentsTab /></TabPanel>
+      <TabPanel value="rooms"><RoomsTab /></TabPanel>
+      <TabPanel value="recurring"><RecurringExpensesTab /></TabPanel>
+      <TabPanel value="rules"><ImportRulesTab /></TabPanel>
+    </TabPanels>
+  </Tabs>
+</template>
+
+<style scoped>
+.settings {
+  padding: 0.5rem 0.5rem 1rem;
+}
+</style>

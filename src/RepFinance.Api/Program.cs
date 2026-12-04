@@ -56,6 +56,14 @@ app.UseCors();
 
 if (app.Environment.IsDevelopment())
 {
+    // Locally the database always follows the code: pulling a branch with new migrations is enough.
+    // In production migrations are applied on purpose, as a deploy step, never silently at startup.
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var database = scope.ServiceProvider.GetRequiredService<RepFinance.Infrastructure.Persistence.RepFinanceDbContext>();
+        await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.MigrateAsync(database.Database);
+    }
+
     app.MapOpenApi();                    // GET /openapi/v1.json
     app.MapScalarApiReference(options => // GET /scalar  (interactive UI, the modern replacement for Swagger UI)
         options.WithTitle("RepFinance API"));

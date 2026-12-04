@@ -1,0 +1,514 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useConfirm } from 'primevue/useconfirm'
+import Button from 'primevue/button'
+import DataTable, { type DataTableCellEditCompleteEvent } from 'primevue/datatable'
+import Column from 'primevue/column'
+import Select from 'primevue/select'
+import InputText from 'primevue/inputtext'
+import InputNumber from 'primevue/inputnumber'
+import Message from 'primevue/message'
+import Tag from 'primevue/tag'
+import StatusTag from '../components/StatusTag.vue'
+import MonthSwitcher from '../components/MonthSwitcher.vue'
+import OpenMonthDialog from '../components/OpenMonthDialog.vue'
+import PendingBillDialog from '../components/PendingBillDialog.vue'
+import ImportStatementDialog from '../components/ImportStatementDialog.vue'
+import WhatsAppDialog from '../components/WhatsAppDialog.vue'
+import { billingPeriodsApi, type ExpenseInput } from '../api/billingPeriods'
+import { residentsApi, roomsApi } from '../api/settings'
+import { useAction } from '../composables/useAction'
+import { useMonths } from '../composables/useMonths'
+import type { AdjustmentType, BillingPeriod, Expense, ExpenseCategory, PendingExpense, Resident, Room } from '../types/api'
+import { adjustmentLabels, categoryLabels, categoryOptions, formatCurrency, formatMonth, monthName } from '../utils/format'
+
+const props = defineProps<{ month?: string }>()
+const router = useRouter()
+const confirm = useConfirm()
+const { busy, run } = useAction()
+const { months, loaded, load: loadMonths, latest, nextToOpen } = useMonths()
+
+const period = ref<BillingPeriod | null>(null)
+const residents = ref<Resident[]>([])
+const rooms = ref<Room[]>([])
+
+const openDialog = ref(false)
+const pendingDialog = ref(false)
+const pendingBill = ref<PendingExpense | null>(null)
+const importDialog = ref(false)
+const whatsAppDialog = ref(false)
+
+const isOpen = computed(() => period.value?.status === 'Open')
+const month = computed(() => period.value?.referenceMonth ?? '')
+
+onMounted(async () => {
+  await run(async () => {
+    const [, residentList, roomList] = await Promise.all([loadMonths(), residentsApi.list(), roomsApi.list()])
+    residents.value = residentList
+    rooms.value = roomList
+  })
+  await showMonth(props.month)
+})
+
+watch(() => props.month, (value) => showMonth(value))
+
+async function showMonth(requested?: string) {
+  const target = requested ?? latest('Open')?.referenceMonth ?? months.value[0]?.referenceMonth
+  if (!target) {
+    period.value = null
+    return
+  }
+  period.value = (await run(() => billingPeriodsApi.get(target))) ?? null
+}
+
+function switchMonth(value: string) {
+  router.push({ name: 'closing', params: { month: value } })
+}
+
+async function onOpened(opened: BillingPeriod) {
+  await loadMonths()
+  switchMonth(opened.referenceMonth)
+}
+
+function replace(updated: BillingPeriod | undefined) {
+  if (updated) period.value = updated
+}
+
+// ---------- expenses ----------
+
+const residentOptions = computed(() => [
+  { value: null, label: 'Conta da rep' },
+  ...(period.value?.occupancies ?? []).map((o) => ({ value: o.residentId, label: o.residentName })),
+])
+
+function toInput(expense: Expense): ExpenseInput {
+  return {
+    category: expense.category,
+    description: expense.description,
+    amount: expense.amount,
+    paidByResidentId: expense.paidByResidentId,
+  }
+}
+
+async function onCellEditComplete(event: DataTableCellEditCompleteEvent) {
+  const expense = event.data as Expense
+  const field = event.field as keyof ExpenseInput
+  const original = period.value?.expenses.find((e) => e.id === expense.id)
+  if (!original || original[field as keyof Expense] === event.newValue) return
+
+  const input = { ...toInput(original), [field]: event.newValue } as ExpenseInput
+  const updated = await run(() => billingPeriodsApi.updateExpense(month.value, expense.id, input))
+  if (updated) replace(updated)
+  else await showMonth(month.value) // undo the local edit
+}
+
+const newExpense = ref<{ category: ExpenseCategory; description: string; amount: number | null; paidByResidentId: string | null }>({
+  category: 'Groceries',
+  description: '',
+  amount: null,
+  paidByResidentId: null,
+})
+
+async function addExpense() {
+  const { amount, ...rest } = newExpense.value
+  if (!amount || !rest.description.trim()) return
+  const updated = await run(() => billingPeriodsApi.addExpense(month.value, { ...rest, amount }), 'Despesa lançada')
+  if (updated) {
+    replace(updated)
+    newExpense.value = { ...newExpense.value, description: '', amount: null, paidByResidentId: null }
+  }
+}
+
+function removeExpense(expense: Expense) {
+  confirm.require({
+    header: 'Remover despesa',
+    message: `Remover "${expense.description}" (${formatCurrency(expense.amount)})?`,
+    acceptProps: { label: 'Remover', severity: 'danger' },
+    rejectProps: { label: 'Cancelar', text: true },
+    accept: async () => replace(await run(() => billingPeriodsApi.removeExpense(month.value, expense.id), 'Despesa removida')),
+  })
+}
+
+function fillPending(bill: PendingExpense) {
+  pendingBill.value = bill
+  pendingDialog.value = true
+}
+
+function dismissPending(bill: PendingExpense) {
+  confirm.require({
+    header: 'A conta não veio?',
+    message: `${bill.description} deixa de ser esperada só neste mês. Nos próximos ela volta a aparecer.`,
+    acceptProps: { label: 'Não veio este mês' },
+    rejectProps: { label: 'Cancelar', text: true },
+    accept: async () => replace(await run(() => billingPeriodsApi.dismissPending(month.value, bill.recurringExpenseId))),
+  })
+}
+
+const sourceLabels = { Manual: 'Digitada', Recurring: 'Conta fixa', BankStatement: 'Extrato' } as const
+
+// ---------- residents of the month ----------
+
+const assignment = ref<{ residentId: string | null; roomId: string | null }>({ residentId: null, roomId: null })
+
+const unassignedResidents = computed(() =>
+  residents.value.filter((r) => r.isActive && !period.value?.occupancies.some((o) => o.residentId === r.id)),
+)
+
+async function assign() {
+  const { residentId, roomId } = assignment.value
+  if (!residentId || !roomId) return
+  const updated = await run(() => billingPeriodsApi.assignResident(month.value, residentId, roomId))
+  if (updated) {
+    replace(updated)
+    assignment.value = { residentId: null, roomId: assignment.value.roomId }
+  }
+}
+
+async function unassign(residentId: string) {
+  replace(await run(() => billingPeriodsApi.unassignResident(month.value, residentId)))
+}
+
+// ---------- adjustments ----------
+
+const adjustmentTypes = (Object.keys(adjustmentLabels) as AdjustmentType[]).map((value) => ({ value, label: adjustmentLabels[value] }))
+const newAdjustment = ref<{ residentId: string | null; type: AdjustmentType; amount: number | null; reason: string }>({
+  residentId: null,
+  type: 'Discount',
+  amount: null,
+  reason: '',
+})
+
+async function addAdjustment() {
+  const { residentId, amount, type, reason } = newAdjustment.value
+  if (!residentId || !amount || !reason.trim()) return
+  const updated = await run(() => billingPeriodsApi.addAdjustment(month.value, { residentId, amount, type, reason }), 'Ajuste lançado')
+  if (updated) {
+    replace(updated)
+    newAdjustment.value = { residentId: null, type, amount: null, reason: '' }
+  }
+}
+
+async function removeAdjustment(id: string) {
+  replace(await run(() => billingPeriodsApi.removeAdjustment(month.value, id)))
+}
+
+// ---------- rules ----------
+
+const rules = ref({ sharedAreaPercent: 50, kittyPerResident: 10 })
+watch(period, (value) => {
+  if (value) rules.value = { sharedAreaPercent: value.sharedAreaPercent, kittyPerResident: value.kittyPerResident }
+})
+
+async function saveRules() {
+  const { sharedAreaPercent, kittyPerResident } = rules.value
+  replace(await run(() => billingPeriodsApi.updateSettings(month.value, sharedAreaPercent, kittyPerResident), 'Regras salvas'))
+}
+
+// ---------- publish ----------
+
+function publish() {
+  const p = period.value
+  if (!p) return
+  confirm.require({
+    header: `Publicar ${formatMonth(p.referenceMonth)}`,
+    message: 'Os valores ficam congelados e a mensagem para o grupo fica pronta. Dá para reabrir enquanto ninguém tiver pago.',
+    acceptProps: { label: 'Publicar' },
+    rejectProps: { label: 'Cancelar', text: true },
+    accept: async () => {
+      const updated = await run(() => billingPeriodsApi.publish(p.referenceMonth), `${formatMonth(p.referenceMonth)} publicado`)
+      if (updated) {
+        replace(updated)
+        await loadMonths()
+        whatsAppDialog.value = true
+      }
+    },
+  })
+}
+
+function reopen() {
+  const p = period.value
+  if (!p) return
+  confirm.require({
+    header: `Reabrir ${formatMonth(p.referenceMonth)}`,
+    message: p.status === 'Closed' ? 'O mês volta para a conferência. Os pagamentos continuam registrados.' : 'Os valores voltam a ser editáveis e serão recalculados ao publicar de novo.',
+    acceptProps: { label: 'Reabrir', severity: 'secondary' },
+    rejectProps: { label: 'Cancelar', text: true },
+    accept: async () => {
+      replace(await run(() => billingPeriodsApi.reopen(p.referenceMonth), `${formatMonth(p.referenceMonth)} reaberto`))
+      await loadMonths()
+    },
+  })
+}
+</script>
+
+<template>
+  <section v-if="loaded && !period && months.length === 0" class="panel empty">
+    <h2>Nenhum mês aberto ainda</h2>
+    <p>Cadastre moradores e quartos em Configurações e depois abra o primeiro mês.</p>
+    <Button label="Abrir mês" icon="pi pi-plus" @click="openDialog = true" />
+  </section>
+
+  <template v-else-if="period">
+    <header class="page-header">
+      <div>
+        <h1>Fechamento de {{ monthName(period.referenceMonth) }}</h1>
+        <p>
+          <StatusTag :status="period.status" hint />
+          <span v-if="isOpen"> Despesas de {{ formatMonth(period.referenceMonth) }}. Edite qualquer valor clicando nele.</span>
+        </p>
+      </div>
+      <div class="actions">
+        <MonthSwitcher :months="months" :model-value="period.referenceMonth" @update:model-value="switchMonth" />
+        <Button label="Abrir mês" icon="pi pi-plus" severity="secondary" outlined @click="openDialog = true" />
+      </div>
+    </header>
+
+    <Message v-if="period.pendingExpenses.length" severity="warn" :closable="false" class="pending">
+      <div class="pending-list">
+        <strong>{{ period.pendingExpenses.length }} conta(s) esperando o valor do mês</strong>
+        <div v-for="bill in period.pendingExpenses" :key="bill.recurringExpenseId" class="pending-row">
+          <span>{{ bill.description }} <span class="muted">({{ categoryLabels[bill.category] }})</span></span>
+          <span class="actions">
+            <Button label="Preencher" size="small" @click="fillPending(bill)" />
+            <Button label="Não veio" size="small" text @click="dismissPending(bill)" />
+          </span>
+        </div>
+      </div>
+    </Message>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Despesas</h2>
+        <div class="actions">
+          <Button v-if="isOpen" label="Lançar do extrato" icon="pi pi-file-import" severity="secondary" text @click="importDialog = true" />
+          <Button v-if="isOpen" label="Publicar" icon="pi pi-send" :disabled="period.pendingExpenses.length > 0" @click="publish" />
+          <Button v-if="!isOpen" label="Mensagem do grupo" icon="pi pi-whatsapp" severity="secondary" @click="whatsAppDialog = true" />
+          <Button v-if="period.status === 'Published'" label="Conferir pagamentos" icon="pi pi-check-square" @click="router.push({ name: 'settlement', params: { month } })" />
+          <Button v-if="!isOpen" label="Reabrir" severity="secondary" text @click="reopen" />
+        </div>
+      </div>
+
+      <DataTable
+        :value="period.expenses"
+        data-key="id"
+        size="small"
+        :edit-mode="isOpen ? 'cell' : undefined"
+        @cell-edit-complete="onCellEditComplete"
+      >
+        <template #empty>Nenhuma despesa lançada.</template>
+        <Column field="description" header="Descrição">
+          <template #editor="{ data, field }">
+            <InputText v-model="data[field]" autofocus fluid />
+          </template>
+        </Column>
+        <Column field="category" header="Categoria">
+          <template #body="{ data }">{{ categoryLabels[data.category as ExpenseCategory] }}</template>
+          <template #editor="{ data, field }">
+            <Select v-model="data[field]" :options="categoryOptions" option-label="label" option-value="value" fluid />
+          </template>
+        </Column>
+        <Column field="paidByResidentId" header="Quem pagou">
+          <template #body="{ data }">{{ data.paidByResidentName ?? 'Conta da rep' }}</template>
+          <template #editor="{ data, field }">
+            <Select v-model="data[field]" :options="residentOptions" option-label="label" option-value="value" fluid />
+          </template>
+        </Column>
+        <Column header="Origem">
+          <template #body="{ data }">
+            <Tag :value="sourceLabels[data.source as Expense['source']]" severity="secondary" />
+          </template>
+        </Column>
+        <Column field="amount" header="Valor" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
+          <template #editor="{ data, field }">
+            <InputNumber v-model="data[field]" mode="currency" currency="BRL" locale="pt-BR" autofocus fluid />
+          </template>
+        </Column>
+        <Column v-if="isOpen" header-style="width: 3rem">
+          <template #body="{ data }">
+            <Button icon="pi pi-trash" text rounded severity="secondary" aria-label="Remover despesa" @click="removeExpense(data)" />
+          </template>
+        </Column>
+      </DataTable>
+
+      <form v-if="isOpen" class="add-row" @submit.prevent="addExpense">
+        <InputText v-model="newExpense.description" placeholder="Nova despesa (ex.: compras do mercado)" aria-label="Descrição" />
+        <Select v-model="newExpense.category" :options="categoryOptions" option-label="label" option-value="value" aria-label="Categoria" />
+        <Select v-model="newExpense.paidByResidentId" :options="residentOptions" option-label="label" option-value="value" aria-label="Quem pagou" />
+        <InputNumber v-model="newExpense.amount" mode="currency" currency="BRL" locale="pt-BR" placeholder="Valor" aria-label="Valor" />
+        <Button type="submit" label="Lançar" icon="pi pi-plus" :loading="busy" />
+      </form>
+
+      <dl class="totals">
+        <div><dt>Aluguel</dt><dd>{{ formatCurrency(period.rent) }}</dd></div>
+        <div><dt>Contas e compras</dt><dd>{{ formatCurrency(period.sharedExpenses) }}</dd></div>
+        <div><dt>Total</dt><dd>{{ formatCurrency(period.totalExpenses) }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Quanto cada um paga</h2>
+          <p v-if="period.statementsArePreview">Prévia: muda conforme você edita as despesas.</p>
+        </div>
+      </div>
+      <DataTable :value="period.statements" data-key="residentId" size="small">
+        <template #empty>Coloque moradores nos quartos para ver os valores.</template>
+        <Column field="residentName" header="Morador" />
+        <Column field="roomName" header="Quarto" />
+        <Column header="Aluguel + contas" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.rentSubtotal) }}</template>
+        </Column>
+        <Column header="Caixinha" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.kitty) }}</template>
+        </Column>
+        <Column header="Multas" class="col-money">
+          <template #body="{ data }">{{ data.fines ? formatCurrency(data.fines) : '—' }}</template>
+        </Column>
+        <Column header="Reembolsos e descontos" class="col-money">
+          <template #body="{ data }">{{ data.reimbursements + data.discounts ? `− ${formatCurrency(data.reimbursements + data.discounts)}` : '—' }}</template>
+        </Column>
+        <Column header="Valor" class="col-money">
+          <template #body="{ data }">
+            <strong v-if="data.amountDue >= 0">{{ formatCurrency(data.amountDue) }}</strong>
+            <strong v-else class="is-refund">recebe {{ formatCurrency(-data.amountDue) }}</strong>
+          </template>
+        </Column>
+      </DataTable>
+      <dl class="totals">
+        <div><dt>Total a receber</dt><dd>{{ formatCurrency(period.totalDue) }}</dd></div>
+        <div><dt>Moradores</dt><dd>{{ period.occupancies.length }}</dd></div>
+      </dl>
+    </section>
+
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-header"><h2>Moradores do mês</h2></div>
+        <DataTable :value="period.occupancies" data-key="residentId" size="small">
+          <template #empty>Ninguém neste mês ainda.</template>
+          <Column field="residentName" header="Morador" />
+          <Column field="roomName" header="Quarto" />
+          <Column header="Nota" class="col-money">
+            <template #body="{ data }">{{ data.roomScore }}</template>
+          </Column>
+          <Column v-if="isOpen" header-style="width: 3rem">
+            <template #body="{ data }">
+              <Button icon="pi pi-times" text rounded severity="secondary" aria-label="Tirar do mês" @click="unassign(data.residentId)" />
+            </template>
+          </Column>
+        </DataTable>
+        <form v-if="isOpen" class="add-row compact" @submit.prevent="assign">
+          <Select v-model="assignment.residentId" :options="unassignedResidents" option-label="name" option-value="id" placeholder="Morador" aria-label="Morador" />
+          <Select v-model="assignment.roomId" :options="rooms" option-label="name" option-value="id" placeholder="Quarto" aria-label="Quarto" />
+          <Button type="submit" label="Colocar" :disabled="!assignment.residentId || !assignment.roomId" />
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><h2>Multas e descontos</h2></div>
+        <DataTable :value="period.adjustments" data-key="id" size="small">
+          <template #empty>Nenhum ajuste neste mês.</template>
+          <Column field="residentName" header="Morador" />
+          <Column header="Tipo">
+            <template #body="{ data }">{{ adjustmentLabels[data.type as AdjustmentType] }}</template>
+          </Column>
+          <Column field="reason" header="Motivo" />
+          <Column header="Valor" class="col-money">
+            <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
+          </Column>
+          <Column v-if="isOpen" header-style="width: 3rem">
+            <template #body="{ data }">
+              <Button icon="pi pi-trash" text rounded severity="secondary" aria-label="Remover ajuste" @click="removeAdjustment(data.id)" />
+            </template>
+          </Column>
+        </DataTable>
+        <form v-if="isOpen" class="add-row compact" @submit.prevent="addAdjustment">
+          <Select v-model="newAdjustment.residentId" :options="period.occupancies" option-label="residentName" option-value="residentId" placeholder="Morador" aria-label="Morador" />
+          <Select v-model="newAdjustment.type" :options="adjustmentTypes" option-label="label" option-value="value" aria-label="Tipo" />
+          <InputNumber v-model="newAdjustment.amount" mode="currency" currency="BRL" locale="pt-BR" placeholder="Valor" aria-label="Valor" />
+          <InputText v-model="newAdjustment.reason" placeholder="Motivo" aria-label="Motivo" />
+          <Button type="submit" label="Lançar" />
+        </form>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Regras do rateio</h2>
+          <p>Valem só para este mês; o próximo copia daqui ao abrir.</p>
+        </div>
+      </div>
+      <form class="add-row compact rules" @submit.prevent="saveRules">
+        <div class="field">
+          <label for="shared-area">Área comum (dividida igual)</label>
+          <InputNumber v-model="rules.sharedAreaPercent" input-id="shared-area" suffix=" %" :min="0" :max="100" :disabled="!isOpen" />
+        </div>
+        <div class="field">
+          <label for="kitty">Caixinha por morador</label>
+          <InputNumber v-model="rules.kittyPerResident" input-id="kitty" mode="currency" currency="BRL" locale="pt-BR" :min="0" :disabled="!isOpen" />
+        </div>
+        <Button v-if="isOpen" type="submit" label="Salvar regras" severity="secondary" />
+      </form>
+    </section>
+
+    <PendingBillDialog v-model:visible="pendingDialog" :month="month" :bill="pendingBill" @saved="replace" />
+    <ImportStatementDialog v-model:visible="importDialog" :month="month" :pending="period.pendingExpenses" @imported="replace" />
+    <WhatsAppDialog v-model:visible="whatsAppDialog" :month="month" />
+  </template>
+
+  <OpenMonthDialog v-model:visible="openDialog" :suggested-month="nextToOpen" @opened="onOpened" />
+</template>
+
+<style scoped>
+.page-header p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pending {
+  margin-bottom: 1.25rem;
+}
+
+.pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.pending-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.add-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.add-row.compact {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  align-items: end;
+}
+
+.rules {
+  max-width: 40rem;
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  .add-row {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
