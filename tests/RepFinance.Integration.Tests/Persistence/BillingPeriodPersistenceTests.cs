@@ -103,6 +103,29 @@ public class BillingPeriodPersistenceTests(PostgresFixture fixture) : Integratio
         reloaded!.Expenses.Should().ContainSingle(e => e.Category == ExpenseCategory.Gas)
             .Which.Amount.Should().Be(new Money(125m));
         reloaded.TotalExpenses.Should().Be(new Money(6480.16m)); // 6475,16 − 120 + 125
+
+        // The removed row must be gone from the table, not left behind as an orphan.
+        (await verification.Set<Expense>().CountAsync()).Should().Be(18);
+    }
+
+    [Fact]
+    public async Task RemovingAnAdjustment_ShouldDeleteTheRow()
+    {
+        // Arrange
+        var period = new September2026Scenario().BillingPeriodWithItemizedExpenses();
+        await SaveAsync(period);
+
+        // Act
+        await using (var context = CreateContext())
+        {
+            var loaded = await new BillingPeriodRepository(context).GetByIdAsync(period.Id);
+            loaded!.RemoveAdjustment(loaded.Adjustments.First().Id);
+            await context.SaveChangesAsync();
+        }
+
+        // Assert
+        await using var verification = CreateContext();
+        (await verification.Set<Adjustment>().CountAsync()).Should().Be(2);
     }
 
     [Fact]

@@ -18,10 +18,10 @@ public sealed class PostgresFixture : IAsyncLifetime
     {
         await _container.StartAsync();
 
-        // TODO (after the first migration is committed): replace with context.Database.MigrateAsync()
-        // so the tests also validate the migrations themselves.
+        // Same migrations that run in production, so the tests also validate the migrations themselves
+        // (EnsureCreated would build the schema straight from the model and hide a broken migration).
         await using var context = CreateContext();
-        await context.Database.EnsureCreatedAsync();
+        await context.Database.MigrateAsync();
     }
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();

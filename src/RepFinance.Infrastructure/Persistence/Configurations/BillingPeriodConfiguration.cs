@@ -30,14 +30,18 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
         });
 
         // Children with identity (they can be removed by Id) → their own tables.
+        // IsRequired(): a shadow FK is nullable by default, which makes the relationship optional.
+        // Then RemoveExpense would only set BillingPeriodId = NULL, leaving orphan rows behind.
         builder.HasMany(b => b.Expenses)
             .WithOne()
             .HasForeignKey(ForeignKey)
+            .IsRequired()
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasMany(b => b.Adjustments)
             .WithOne()
             .HasForeignKey(ForeignKey)
+            .IsRequired()
             .OnDelete(DeleteBehavior.Cascade);
 
         // Snapshots without identity → owned collections. They only exist inside a BillingPeriod

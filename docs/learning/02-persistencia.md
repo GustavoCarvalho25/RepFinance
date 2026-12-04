@@ -45,6 +45,12 @@ O domínio já impede isso no fluxo normal, e o índice é a última linha de de
 5. **Score sem truncar.** `59/6 = 9,8333…` fica em `numeric` sem escala fixa. Com `numeric(4,2)` viraria 9,83 e o
    rateio mudaria alguns centavos.
 
+6. **FK sombra é opcional por padrão** (achado na revisão da primeira migration). `HasForeignKey("BillingPeriodId")`
+   criou uma coluna `uuid NULL` em `Expenses` e `Adjustments`. Numa relação opcional, remover um filho da coleção só
+   faz `BillingPeriodId = NULL`: a linha fica órfã no banco. A correção é `.IsRequired()` na relação. O teste agora
+   conta as linhas da tabela, porque recarregar a competência não enxergava as órfãs.
+   **Lição:** sempre leia a migration gerada antes de commitar. Ela mostra o que o EF entendeu do seu mapeamento.
+
 ## Repositórios finos
 Sem `try/catch` com log e `throw` (como no RefactorScore): isso só duplica o log. Exceções sobem até um handler único
 na API (fase 4). `AsSplitQuery()` carrega despesas e ajustes em queries separadas, em vez de um JOIN que multiplica
