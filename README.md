@@ -26,6 +26,8 @@ dotnet test                      # roda todos os testes
 dotnet run --project src/RepFinance.Api
 # http://localhost:5080/health
 
+cd web && npm install && npm run dev   # front em http://localhost:5173
+
 docker compose up -d             # Postgres local
 dotnet ef database update --project src/RepFinance.Infrastructure --startup-project src/RepFinance.Api
 ```
@@ -38,6 +40,7 @@ src/
   RepFinance.Application/     Casos de uso (serviços) e DTOs.
   RepFinance.Infrastructure/  EF Core + Npgsql: DbContext, mapeamentos, repositórios.
   RepFinance.Api/         Host HTTP.
+web/                      Front em Vue 3 + TypeScript (veja web/README.md).
 tests/
   RepFinance.Domain.Tests/
   RepFinance.Integration.Tests/  Postgres real via Testcontainers.
@@ -51,6 +54,6 @@ docs/learning/            Notas de cada fase: o que foi feito e por quê.
 - [x] Fase 2: Domínio + calculadora validada contra a planilha (set/2026)
 - [x] Fase 3: Persistência (EF Core + Postgres + Testcontainers)
 - [x] Fase 4: API (casos de uso, validação, ProblemDetails, OpenAPI)
-- [ ] Fase 5: Front em Vue
+- [x] Fase 5: Front em Vue
 - [ ] Fase 6: Deploy (Render + Neon) e login
 - [ ] Fase 7: Importar histórico da planilha e extrato do Itaú

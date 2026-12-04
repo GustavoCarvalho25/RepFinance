@@ -22,6 +22,12 @@ builder.Services.AddScoped<RoomService>();
 builder.Services.AddScoped<BillingPeriodService>();
 builder.Services.AddSingleton(TimeProvider.System); // injectable clock: tests can replace it
 
+// CORS: in production the frontend (Render static site) lives on another domain than the API.
+// Locally the Vite proxy makes them the same origin, so this list can stay empty.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+    options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+
 // Errors as RFC 9457 Problem Details, all handled in one place
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
@@ -36,6 +42,7 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseCors();
 
 if (app.Environment.IsDevelopment())
 {

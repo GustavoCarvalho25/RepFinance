@@ -24,3 +24,25 @@ jobs:
 
       - name: Test
         run: dotnet test RepFinance.slnx --no-build --configuration Release --verbosity normal
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # npm ci (exact versions from the lock file) once package-lock.json is committed
+      - name: Install
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Test
+        run: npm test
+
+      - name: Type-check and build
+        run: npm run build
