@@ -26,6 +26,13 @@ public abstract class ApiTestBase(ApiFactory factory) : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<T>(Json))!;
     }
 
+    protected async Task<T> PutAsync<T>(string url, object body)
+    {
+        var response = await Client.PutAsJsonAsync(url, body, Json);
+        await EnsureSuccessAsync(response);
+        return (await response.Content.ReadFromJsonAsync<T>(Json))!;
+    }
+
     protected async Task<T> GetAsync<T>(string url)
     {
         var response = await Client.GetAsync(url);

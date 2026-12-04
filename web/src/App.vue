@@ -16,6 +16,23 @@ const links = [
 const menuOpen = ref(false)
 const route = useRoute()
 
+/** Desktop only: the sidebar shrinks to its icons. Remembered in this browser. */
+const collapsed = ref(readCollapsed())
+function readCollapsed() {
+  try {
+    return localStorage.getItem('repfinance.sidebar') === 'collapsed'
+  } catch {
+    return false
+  }
+}
+watch(collapsed, (value) => {
+  try {
+    localStorage.setItem('repfinance.sidebar', value ? 'collapsed' : 'expanded')
+  } catch {
+    /* not remembered */
+  }
+})
+
 /** Name of the current page, shown in the phone's top bar. */
 const pageTitle = computed(() => {
   const current = links.filter((l) => l.to !== '/').find((l) => route.path.startsWith(l.to))
@@ -30,7 +47,7 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="shell" :class="{ 'menu-open': menuOpen }" @keydown="onKeydown">
+  <div class="shell" :class="{ 'menu-open': menuOpen, 'is-collapsed': collapsed }" @keydown="onKeydown">
     <header class="topbar">
       <button class="menu-toggle" type="button" :aria-expanded="menuOpen" aria-controls="sidebar" aria-label="Abrir menu" @click="menuOpen = !menuOpen">
         <i :class="menuOpen ? 'pi pi-times' : 'pi pi-bars'" aria-hidden="true" />
@@ -41,7 +58,7 @@ function onKeydown(event: KeyboardEvent) {
     <aside id="sidebar" class="sidebar">
       <RouterLink to="/" class="brand" @click="menuOpen = false">
         <span class="brand-mark" aria-hidden="true">R</span>
-        <span>RepFinance</span>
+        <span class="nav-label">RepFinance</span>
       </RouterLink>
 
       <nav aria-label="Principal">
@@ -52,12 +69,26 @@ function onKeydown(event: KeyboardEvent) {
           class="nav-link"
           :exact-active-class="link.to === '/' ? 'is-active' : ''"
           :active-class="link.to === '/' ? '' : 'is-active'"
+          v-tooltip.right="collapsed ? link.label : undefined"
+          :aria-label="collapsed ? link.label : undefined"
           @click="menuOpen = false"
         >
           <i :class="link.icon" aria-hidden="true" />
-          {{ link.label }}
+          <span class="nav-label">{{ link.label }}</span>
         </RouterLink>
       </nav>
+
+      <button
+        type="button"
+        class="collapse-toggle"
+        :aria-expanded="!collapsed"
+        aria-controls="sidebar"
+        v-tooltip.right="collapsed ? 'Abrir menu' : undefined"
+        @click="collapsed = !collapsed"
+      >
+        <i :class="collapsed ? 'pi pi-angle-double-right' : 'pi pi-angle-double-left'" aria-hidden="true" />
+        <span class="nav-label">Recolher menu</span>
+      </button>
     </aside>
 
     <div class="backdrop" aria-hidden="true" @click="menuOpen = false" />

@@ -254,6 +254,28 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         return expense;
     }
 
+    /// <summary>
+    /// Moves every expense with this description from one category to another, in any status: the category only
+    /// groups the analysis, it does not change what anyone paid. The exception is the rent, which is split by
+    /// room score: moving into or out of it would change the amounts, so that only happens while the month is open.
+    /// </summary>
+    /// <returns>How many expenses changed.</returns>
+    public int RecategorizeExpenses(string description, ExpenseCategory from, ExpenseCategory to)
+    {
+        var matches = _expenses
+            .Where(e => e.Category == from && string.Equals(e.Description, description.Trim(), StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (matches.Count == 0 || from == to) return 0;
+
+        if ((from == ExpenseCategory.Rent || to == ExpenseCategory.Rent) && Status != BillingPeriodStatus.Open)
+            throw new DomainException($"The rent is split by room score: in {ReferenceMonth} ({Status}) it can no longer change category.");
+
+        foreach (var expense in matches)
+            expense.Recategorize(to);
+
+        return matches.Count;
+    }
+
     public void RemoveExpense(Guid expenseId)
     {
         EnsureIsOpen();

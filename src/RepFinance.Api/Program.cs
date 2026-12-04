@@ -31,6 +31,7 @@ builder.Services.AddScoped<RecurringExpenseService>();
 builder.Services.AddScoped<ImportRuleService>();
 builder.Services.AddScoped<BankStatementService>();
 builder.Services.AddScoped<DashboardService>();
+builder.Services.AddScoped<RepFinance.Application.Expenses.ExpenseCatalogService>();
 builder.Services.AddScoped<SettlementService>();
 builder.Services.AddScoped<ResidentHistoryService>();
 builder.Services.AddScoped<CashFlowService>();

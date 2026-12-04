@@ -1,5 +1,6 @@
 using RepFinance.Application.BankStatements;
 using RepFinance.Application.Dashboard;
+using RepFinance.Application.Expenses;
 
 namespace RepFinance.Api.Endpoints;
 
@@ -10,7 +11,17 @@ internal static class InsightsEndpoints
         app.MapGet("/api/dashboard", async (DashboardService service, CancellationToken ct, int months = 12) =>
                 TypedResults.Ok(await service.GetAsync(months, ct)))
             .WithTags("Dashboard")
-            .WithSummary("Monthly totals, expenses by category and amount per resident (oldest month first)");
+            .WithSummary("Monthly totals, expenses by category and amount per resident (oldest month first; months=0 for all)");
+
+        app.MapGet("/api/expenses/descriptions", async (ExpenseCatalogService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.ListAsync(ct)))
+            .WithTags("Expenses")
+            .WithSummary("Every distinct expense (description + category) across all months");
+
+        app.MapPut("/api/expenses/category", async (RecategorizeRequest request, ExpenseCatalogService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.RecategorizeAsync(request, ct)))
+            .WithTags("Expenses")
+            .WithSummary("Moves every expense with a description from one category to another, in every month");
 
         app.MapPost("/api/bank-statements", async (IFormFile file, BankStatementService service, CancellationToken ct) =>
             {

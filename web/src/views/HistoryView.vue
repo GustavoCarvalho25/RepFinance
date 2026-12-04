@@ -11,6 +11,7 @@ import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import Tag from 'primevue/tag'
 import StatusTag from '../components/StatusTag.vue'
+import ResidentTimeline from '../components/ResidentTimeline.vue'
 import { dashboardApi } from '../api/settings'
 import { historyApi } from '../api/history'
 import ColumnFilter from '../components/ColumnFilter.vue'
@@ -96,6 +97,7 @@ const gridFilters = useTableFilters('name')
   <Tabs value="months" class="panel tabs-panel">
     <TabList>
       <Tab value="months">Meses</Tab>
+      <Tab value="timeline">Linha do tempo</Tab>
       <Tab value="residents">Moradores</Tab>
     </TabList>
     <TabPanels>
@@ -147,6 +149,11 @@ const gridFilters = useTableFilters('name')
             </Column>
           </DataTable>
         </template>
+      </TabPanel>
+
+      <TabPanel value="timeline">
+        <p class="muted intro">Cada linha é um morador, do primeiro ao último aluguel. Passe o mouse num mês para ver o valor.</p>
+        <ResidentTimeline :stays="stays" />
       </TabPanel>
 
       <TabPanel value="residents">

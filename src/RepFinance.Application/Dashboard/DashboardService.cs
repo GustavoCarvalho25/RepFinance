@@ -9,9 +9,10 @@ namespace RepFinance.Application.Dashboard;
 /// </summary>
 public sealed class DashboardService(IBillingPeriodRepository billingPeriods)
 {
+    /// <param name="months">How many of the latest months; 0 = the whole history.</param>
     public async Task<DashboardDto> GetAsync(int months = 12, CancellationToken cancellationToken = default)
     {
-        months = Math.Clamp(months, 1, 60);
+        months = months <= 0 ? int.MaxValue : months;
 
         var periods = (await billingPeriods.ListAsync(cancellationToken))
             .Take(months)              // list is most recent first
@@ -20,6 +21,7 @@ public sealed class DashboardService(IBillingPeriodRepository billingPeriods)
 
         var summaries = new List<MonthSummaryDto>();
         var residents = new Dictionary<Guid, (string Name, List<ResidentMonthDto> Months)>();
+        var expenses = new List<DashboardExpenseDto>();
 
         foreach (var period in periods)
         {
@@ -40,7 +42,13 @@ public sealed class DashboardService(IBillingPeriodRepository billingPeriods)
                     .GroupBy(e => e.Category)
                     .Select(g => new CategoryAmountDto(g.Key.ToString(), g.Sum(e => e.Amount.Amount)))
                     .OrderByDescending(c => c.Amount)
-                    .ToList()));
+                    .ToList(),
+                Collected: totalDue + statements.Sum(s => s.Reimbursements.Amount)));
+
+            var names = period.Occupancies.ToDictionary(o => o.ResidentId, o => o.ResidentName);
+            expenses.AddRange(period.Expenses.Select(e => new DashboardExpenseDto(
+                month, e.Description, e.Category.ToString(), e.Amount.Amount,
+                e.PaidByResidentId is { } payer ? names.GetValueOrDefault(payer) : null)));
 
             foreach (var statement in statements)
             {
@@ -56,6 +64,7 @@ public sealed class DashboardService(IBillingPeriodRepository billingPeriods)
             residents
                 .Select(r => new ResidentHistoryDto(r.Key, r.Value.Name, r.Value.Months))
                 .OrderBy(r => r.ResidentName, StringComparer.Ordinal)
-                .ToList());
+                .ToList(),
+            expenses);
     }
 }
