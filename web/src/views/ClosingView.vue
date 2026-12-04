@@ -15,6 +15,7 @@ import MonthSwitcher from '../components/MonthSwitcher.vue'
 import OpenMonthDialog from '../components/OpenMonthDialog.vue'
 import PendingBillDialog from '../components/PendingBillDialog.vue'
 import ImportStatementDialog from '../components/ImportStatementDialog.vue'
+import ExportSpreadsheetDialog from '../components/ExportSpreadsheetDialog.vue'
 import WhatsAppDialog from '../components/WhatsAppDialog.vue'
 import { billingPeriodsApi, type ExpenseInput } from '../api/billingPeriods'
 import { residentsApi, roomsApi } from '../api/settings'
@@ -40,6 +41,7 @@ const pendingDialog = ref(false)
 const pendingBill = ref<PendingExpense | null>(null)
 const importDialog = ref(false)
 const whatsAppDialog = ref(false)
+const exportDialog = ref(false)
 
 const isOpen = computed(() => period.value?.status === 'Open')
 
@@ -299,6 +301,7 @@ const adjustmentRows = computed(() =>
       </div>
       <div class="actions">
         <MonthSwitcher :months="months" :model-value="period.referenceMonth" @update:model-value="switchMonth" />
+        <Button label="Exportar" icon="pi pi-file-excel" severity="secondary" text @click="exportDialog = true" />
         <Button label="Abrir mês" icon="pi pi-plus" severity="secondary" outlined @click="openDialog = true" />
       </div>
     </header>
@@ -524,6 +527,7 @@ const adjustmentRows = computed(() =>
     <PendingBillDialog v-model:visible="pendingDialog" :month="month" :bill="pendingBill" @saved="replace" />
     <ImportStatementDialog v-model:visible="importDialog" :month="month" :pending="period.pendingExpenses" @imported="replace" />
     <WhatsAppDialog v-model:visible="whatsAppDialog" :month="month" />
+    <ExportSpreadsheetDialog v-model:visible="exportDialog" :month="month" />
   </template>
 
   <OpenMonthDialog v-model:visible="openDialog" :suggested-month="nextToOpen" @opened="onOpened" />

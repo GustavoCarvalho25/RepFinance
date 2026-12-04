@@ -34,3 +34,20 @@ export const historyApi = {
     return (await http.post<ImportResult>('/api/imports/spreadsheet', form)).data
   },
 }
+
+export const exportApi = {
+  /** Downloads the months laid out like tabs 1, 2 and 4 of the old spreadsheet. */
+  async spreadsheet(from: string, to: string) {
+    const response = await http.get<Blob>('/api/exports/spreadsheet', { params: { from, to }, responseType: 'blob' })
+    const disposition = String(response.headers['content-disposition'] ?? '')
+    const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? `repfinance-${from}.xlsx`
+    const url = URL.createObjectURL(response.data)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  },
+}

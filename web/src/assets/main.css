@@ -221,15 +221,12 @@ a {
     box-shadow: inset 0 -2px 0 #b994d6;
   }
 
-  .is-collapsed .content {
-    max-width: 1400px;
-  }
 }
 
 .content {
   padding: 2rem 2.5rem 4rem;
-  max-width: 1240px;
   width: 100%;
+  min-width: 0;
 }
 
 /* ---------- page building blocks ---------- */

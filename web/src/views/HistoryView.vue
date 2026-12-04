@@ -12,6 +12,7 @@ import TabPanel from 'primevue/tabpanel'
 import Tag from 'primevue/tag'
 import StatusTag from '../components/StatusTag.vue'
 import ResidentTimeline from '../components/ResidentTimeline.vue'
+import ExportSpreadsheetDialog from '../components/ExportSpreadsheetDialog.vue'
 import { dashboardApi } from '../api/settings'
 import { historyApi } from '../api/history'
 import ColumnFilter from '../components/ColumnFilter.vue'
@@ -27,6 +28,7 @@ const { months, loaded, load } = useMonths()
 const dashboard = ref<Dashboard | null>(null)
 const stays = ref<ResidentStay[]>([])
 const expanded = ref<Record<string, boolean>>({})
+const exportDialog = ref(false)
 
 onMounted(() =>
   run(async () => {
@@ -92,7 +94,11 @@ const gridFilters = useTableFilters('name')
       <h1>Histórico</h1>
       <p>Todos os meses e o tempo de cada morador na rep.</p>
     </div>
+    <div class="actions">
+      <Button label="Exportar para a planilha" icon="pi pi-file-excel" severity="secondary" @click="exportDialog = true" />
+    </div>
   </header>
+  <ExportSpreadsheetDialog v-model:visible="exportDialog" />
 
   <Tabs value="months" class="panel tabs-panel">
     <TabList>
