@@ -40,3 +40,16 @@ dotnet run --project src/RepFinance.Api
 ```
 
 Voltando para a `main`, o `appsettings` volta para a porta 5432, que é o banco da rep, intacto. Os dois containers podem ficar ligados juntos.
+
+## Abrir pelo celular na rede de casa
+
+O navegador só fala com o Vite, e o Vite repassa `/api` para a API na mesma máquina. Por isso, basta expor o Vite:
+
+```bash
+cd web
+npm run dev:rede      # o mesmo que vite --host
+```
+
+O Vite mostra o endereço da rede (por exemplo, `http://192.168.0.15:5173`). Abra esse endereço no celular, que precisa estar no mesmo Wi-Fi. No Windows, permita o Node no firewall quando ele perguntar. A API continua em `localhost:5080` e não precisa mudar.
+
+Os links de convite usam o endereço pelo qual você abriu o sistema. Para gerar um convite que funcione no celular de outra pessoa, abra o sistema pelo IP antes de criar o link.

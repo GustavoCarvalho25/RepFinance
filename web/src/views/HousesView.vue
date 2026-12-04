@@ -18,7 +18,7 @@ const mine = computed(() => session.houses.filter((h) => h.role !== null))
 const others = computed(() => session.houses.filter((h) => h.role === null))
 
 function open(house: House) {
-  router.push({ name: house.role === 'Resident' ? 'portal' : 'dashboard', params: { houseId: house.id } })
+  router.push({ name: house.role === 'Resident' || house.role === 'Guest' ? 'portal' : 'dashboard', params: { houseId: house.id } })
 }
 
 async function create() {
@@ -58,7 +58,7 @@ async function logout() {
           <button type="button" class="house-item" @click="open(house)">
             <span class="house-initial" aria-hidden="true">{{ house.name.charAt(0).toUpperCase() }}</span>
             <span class="house-name">{{ house.name }}</span>
-            <Tag :value="house.role === 'Treasurer' ? 'Financeiro' : 'Morador'" severity="secondary" />
+            <Tag :value="house.role === 'Treasurer' ? 'Financeiro' : house.role === 'Guest' ? 'Aguardando vínculo' : 'Morador'" severity="secondary" />
             <i class="pi pi-angle-right muted" aria-hidden="true" />
           </button>
         </li>

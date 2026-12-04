@@ -355,7 +355,7 @@ namespace RepFinance.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("HouseId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("ResidentId")
+                    b.Property<Guid?>("ResidentId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("TokenHash")

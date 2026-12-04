@@ -47,7 +47,7 @@ const statusLabels: Record<AdminUser['status'], { label: string; severity: 'warn
   Active: { label: 'Ativa', severity: 'success' },
   Blocked: { label: 'Bloqueada', severity: 'danger' },
 }
-const roleLabels: Record<HouseRole, string> = { Treasurer: 'Financeiro', Resident: 'Morador' }
+const roleLabels: Record<HouseRole, string> = { Treasurer: 'Financeiro', Resident: 'Morador', Guest: 'Convidado' }
 
 function replaceUser(updated: AdminUser | undefined) {
   if (updated) users.value = users.value.map((u) => (u.id === updated.id ? updated : u))
