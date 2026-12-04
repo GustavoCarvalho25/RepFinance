@@ -42,7 +42,11 @@ public sealed class HistoryImportService(
             {
                 var match = FindResident(knownResidents, n.Name);
                 var action = Normalize(n.Name) == SpreadsheetHistoryParser.HouseName ? "House" : match is null ? "New" : "Resident";
-                return new ImportNameDto(n.Name, n.Months.Count, n.Months.Min()?.ToString(), n.Months.Max()?.ToString(), action, match?.Id);
+                var rentMonths = history.Months
+                    .Where(m => m.Residents.Any(r => Normalize(r.Name) == Normalize(n.Name)))
+                    .Select(m => m.Month.ToString())
+                    .ToList();
+                return new ImportNameDto(n.Name, n.Months.Count, n.Months.Min()?.ToString(), n.Months.Max()?.ToString(), action, match?.Id, rentMonths);
             })
             .OrderBy(n => n.SuggestedAction == "House" ? 0 : 1)
             .ThenBy(n => n.FirstMonth)
