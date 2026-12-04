@@ -110,8 +110,9 @@ const hasUndetailed = computed(() => (cashFlow.value?.months ?? []).some((m) => 
         <strong class="big money" :class="cashFlow.balance >= 0 ? 'is-paid' : 'is-owing'">{{ formatCurrency(cashFlow.balance) }}</strong>
       </div>
       <p class="muted">
-        Soma de todas as entradas menos as saídas registradas aqui. Transferências para a sua conta pessoal não entram, então
-        este valor não precisa bater com o saldo do banco.
+        Entradas menos saídas de todos os meses. Como cada um paga a sua parte das contas mais a caixinha, o saldo é
+        basicamente a caixinha acumulada (mais multas). Transferências para a sua conta pessoal não entram, então ele não
+        precisa bater com o saldo do banco.
         <template v-if="hasUndetailed">Meses importados sem as despesas (antes de 2023) ficam fora da soma.</template>
       </p>
     </section>

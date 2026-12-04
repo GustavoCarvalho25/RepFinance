@@ -282,6 +282,8 @@ export interface ImportPreview {
   rooms: { name: string; score: number; capacity: number; residents: string[]; exists: boolean }[]
   sharedAreaPercent: number | null
   kittyPerResident: number | null
+  kittyFrom: string | null
+  fineCount: number
 }
 
 export interface ImportResult {

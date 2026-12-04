@@ -17,6 +17,12 @@ public sealed record HistoryImportPreviewDto(
     public IReadOnlyList<ImportRoomDto> Rooms { get; init; } = [];
     public decimal? SharedAreaPercent { get; init; }
     public decimal? KittyPerResident { get; init; }
+
+    /// <summary>Suggested first month of the kitty: the first month with expenses in tab 1 (before it, only payments are known).</summary>
+    public string? KittyFrom { get; init; }
+
+    /// <summary>"Multa" lines found in tab 1.</summary>
+    public int FineCount { get; init; }
 }
 
 /// <param name="Exists">A room with this name is already registered: its score and capacity are updated.</param>
@@ -46,9 +52,13 @@ public sealed record ImportNameMapping(string Name, string Action, Guid? Residen
 
 public sealed record ImportCategoryMapping(string Description, ExpenseCategory Category);
 
+/// <param name="KittyPerResident">"Caixinha" charged in each imported month (tab 4 does not include it). Null = tab 3's value.</param>
+/// <param name="KittyFrom">First month (yyyy-MM) the kitty was charged. Null = first month with expenses in tab 1.</param>
 public sealed record HistoryImportRequest(
     IReadOnlyList<ImportNameMapping>? Names = null,
-    IReadOnlyList<ImportCategoryMapping>? Categories = null);
+    IReadOnlyList<ImportCategoryMapping>? Categories = null,
+    decimal? KittyPerResident = null,
+    string? KittyFrom = null);
 
 public sealed record HistoryImportResultDto(
     int ClosedMonths,

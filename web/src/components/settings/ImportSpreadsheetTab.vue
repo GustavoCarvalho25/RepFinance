@@ -5,6 +5,7 @@ import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
+import InputNumber from 'primevue/inputnumber'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import StatementFilePicker from '../StatementFilePicker.vue'
@@ -27,6 +28,11 @@ interface NameRow extends AliasRow {
   months: string
 }
 const names = ref<NameRow[]>([])
+const kitty = ref<number | null>(null)
+const kittyFrom = ref<string | null>(null)
+const monthOptions = computed(() =>
+  (preview.value?.months ?? []).filter((m) => m.outcome === 'Closed').map((m) => ({ value: m.referenceMonth, label: formatMonth(m.referenceMonth) })),
+)
 const categories = ref<{ description: string; count: number; total: number; category: ExpenseCategory }[]>([])
 
 onMounted(async () => {
@@ -78,6 +84,8 @@ async function read(selected: File) {
   if (!loaded) return
 
   preview.value = loaded
+  kitty.value = loaded.kittyPerResident ?? 0
+  kittyFrom.value = loaded.kittyFrom
   names.value = loaded.names.map((n) => ({
     name: n.name,
     months: n.firstMonth && n.lastMonth ? `${formatMonth(n.firstMonth)} a ${formatMonth(n.lastMonth)} (${n.monthCount})` : '—',
@@ -108,6 +116,8 @@ async function importNow() {
   const choices: ImportChoices = {
     names: toMappings(names.value),
     categories: categories.value.map((c) => ({ description: c.description, category: c.category })),
+    kittyPerResident: kitty.value ?? 0,
+    kittyFrom: kittyFrom.value,
   }
   const imported = await run(() => historyApi.importSpreadsheet(selectedFile, choices), 'Planilha importada')
   if (imported) {
@@ -229,6 +239,26 @@ const categoryRows = computed(() =>
       </DataTable>
     </section>
 
+    <section>
+      <h3>Caixinha e multas</h3>
+      <p class="muted">
+        A aba 4 guarda só a parte de cada um nas contas. O que a pessoa transferiu foi o TOTAL da aba 3: essa parte + caixinha
+        + multas − o que ela comprou para a rep. Para o histórico ficar igual ao que entrou na conta, a caixinha é somada em
+        cada mês a partir do mês escolhido.
+        <template v-if="preview.fineCount"> {{ preview.fineCount }} multa(s) da aba 1 também entram.</template>
+      </p>
+      <div class="kitty-row">
+        <div class="field">
+          <label for="import-kitty">Caixinha por morador</label>
+          <InputNumber v-model="kitty" input-id="import-kitty" mode="currency" currency="BRL" locale="pt-BR" :min="0" />
+        </div>
+        <div class="field">
+          <label for="import-kitty-from">Cobrada a partir de</label>
+          <Select v-model="kittyFrom" input-id="import-kitty-from" :options="monthOptions" option-label="label" option-value="value" filter />
+        </div>
+      </div>
+    </section>
+
     <section v-if="preview.rooms.length">
       <h3>Quartos e moradores atuais</h3>
       <p class="muted">
@@ -329,6 +359,13 @@ h3 {
 
 .suggest:hover {
   background: #ebdff4;
+}
+
+.kitty-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.75rem;
 }
 
 .to-create {

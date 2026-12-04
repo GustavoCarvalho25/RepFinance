@@ -35,6 +35,7 @@ public class SpreadsheetHistoryParserTests
         var august = history.Months.Single(m => m.Month == new ReferenceMonth(2026, 8));
         august.Expenses.Should().BeEquivalentTo([new ParsedLine("Rep", "Luz", 300m), new ParsedLine("Beto", "Compras", 25.50m)]);
         history.Warnings.Should().Contain(w => w.Contains("GASTOS abril"));
+        august.Fines.Should().ContainSingle().Which.Should().Be(new ParsedLine("Ana", "Multa", 5m));
 
         // The latest block has no payments yet: it follows the block before it and stays open
         var september = history.Months.Single(m => m.Month == new ReferenceMonth(2026, 9));
@@ -96,6 +97,7 @@ internal static class FakeSheets
         Mixed("", "", "Ana", "Aluguel", 510.10m),
         Mixed("", "", "Beto", "Aluguel", 480.20m),
         Mixed("", "", "Caio", "Aluguel", 470.30m),
+        Mixed("", "", "Ana", "Multa", 5m),
         Text("", "GASTOS Setembro"),
         Mixed("", "", "Rep", "Agua", -200m),
         Mixed("", "", "Ana", "Compras", -15m),

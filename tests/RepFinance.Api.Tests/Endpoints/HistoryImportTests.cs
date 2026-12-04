@@ -28,6 +28,9 @@ public class HistoryImportTests(ApiFactory factory) : ApiTestBase(factory)
             .Which.ResidentCount.Should().Be(3);                         // filled with who lives where (tab 3)
         preview.Rooms.Should().HaveCount(2);
         preview.SharedAreaPercent.Should().Be(50m);
+        preview.KittyPerResident.Should().Be(10m);
+        preview.KittyFrom.Should().Be("2026-07"); // first month with expenses in tab 1
+        preview.FineCount.Should().Be(1);
         preview.Names.Single(n => n.Name == "Ana").SuggestedResidentId.Should().Be(ana.Id);
         preview.Names.Single(n => n.Name == "Rep").SuggestedAction.Should().Be("House");
         preview.Names.Single(n => n.Name == "Caio").SuggestedAction.Should().Be("New");
@@ -54,8 +57,8 @@ public class HistoryImportTests(ApiFactory factory) : ApiTestBase(factory)
 
         var cashFlow = await GetAsync<CashFlowDto>("/api/cash-flow");
         var august = cashFlow.Months.Single(m => m.ReferenceMonth == "2026-08");
-        // Beto's purchase was discounted from what he paid; the house only paid the electricity
-        august.In.Should().Be(510.10m + (480.20m - 25.50m) + 470.30m);
+        // What each one transferred = share + kitty (10) + fines − what they bought; the house only paid the electricity
+        august.In.Should().Be((510.10m + 10m + 5m) + (480.20m + 10m - 25.50m) + (470.30m + 10m));
         august.Out.Should().Be(300m);
         cashFlow.Months.Single(m => m.ReferenceMonth == "2025-11").Detailed.Should().BeFalse(); // no expenses in the sheet
 

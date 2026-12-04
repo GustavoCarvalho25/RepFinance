@@ -83,7 +83,9 @@ public sealed class HistoryImportService(
         {
             Rooms = roomDtos,
             SharedAreaPercent = setup?.SharedAreaPercent,
-            KittyPerResident = setup?.Kitty
+            KittyPerResident = setup?.Kitty,
+            KittyFrom = history.ExpensesRange?.First.ToString(),
+            FineCount = history.Months.Sum(m => m.Fines.Count)
         };
     }
 
@@ -163,6 +165,10 @@ public sealed class HistoryImportService(
         var skipped = new List<string>();
         int closedCount = 0, openCount = 0;
         var openMonths = history.Months.Where(m => m.Residents.Count == 0).Select(m => m.Month).ToList();
+
+        // Tab 4 has only each one's share; what they transferred also had the kitty (and fines).
+        var kitty = request.KittyPerResident ?? setup?.Kitty ?? 0m;
+        var kittyFrom = ReferenceMonth.TryParse(request.KittyFrom, out var chosenFrom) ? chosenFrom : history.ExpensesRange?.First;
         var currentMonth = openMonths.Count > 0 ? openMonths.Max() : null; // tab 3 is the month being closed now
 
         foreach (var month in history.Months)
@@ -209,8 +215,22 @@ public sealed class HistoryImportService(
                 .GroupBy(e => e.Payer!.Id)
                 .ToDictionary(g => g.Key, g => g.Sum(e => e.Line.Amount));
 
+            var fines = month.Fines
+                .Select(f => (Resident: people.GetValueOrDefault(Normalize(f.Who)), f.Amount))
+                .Where(f => f.Resident is not null && amounts.ContainsKey(f.Resident.Id))
+                .GroupBy(f => f.Resident!.Id)
+                .ToDictionary(g => g.Key, g => g.Sum(f => f.Amount));
+
+            var monthKitty = kittyFrom is not null && month.Month.CompareTo(kittyFrom) >= 0 ? kitty : 0m;
+
             var residentsOfMonth = amounts
-                .Select(a => new HistoricalResident(a.Key, a.Value.Name, new Money(a.Value.Share), new Money(bought.GetValueOrDefault(a.Key))))
+                .Select(a => new HistoricalResident(
+                    a.Key,
+                    a.Value.Name,
+                    new Money(a.Value.Share),
+                    new Money(bought.GetValueOrDefault(a.Key)),
+                    new Money(monthKitty),
+                    new Money(fines.GetValueOrDefault(a.Key))))
                 .ToList();
 
             var historical = new HistoricalMonth(
@@ -219,7 +239,12 @@ public sealed class HistoryImportService(
                 expenses.Select(e => new HistoricalExpense(e.Category, e.Line.What, new Money(e.Line.Amount), e.Payer?.Id)).ToList(),
                 residentsOfMonth.Where(r => r.AmountDue.Amount != 0m)
                     .Select(r => new HistoricalPayment(r.ResidentId, r.AmountDue, paidOn, "Importado da planilha"))
-                    .ToList());
+                    .ToList())
+            {
+                Settings = new BillingSettings(
+                    Percentage.FromPercent(setup?.SharedAreaPercent ?? BillingSettings.Default.SharedAreaShare.Fraction * 100m),
+                    new Money(monthKitty))
+            };
 
             billingPeriods.Add(BillingPeriod.ImportHistory(historical));
             closedCount++;

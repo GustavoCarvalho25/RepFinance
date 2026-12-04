@@ -101,7 +101,7 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
 
         var closed = month.Residents.Count > 0;
         // Only closed months are frozen as imported; an open one is finished (and can be reopened) like any other.
-        var period = new BillingPeriod(month.ReferenceMonth, BillingSettings.Default) { IsImported = closed };
+        var period = new BillingPeriod(month.ReferenceMonth, month.Settings ?? BillingSettings.Default) { IsImported = closed };
         var lastDay = new DateOnly(month.ReferenceMonth.Year, month.ReferenceMonth.Month, 1).AddMonths(1).AddDays(-1);
 
         foreach (var resident in month.Residents)
@@ -114,7 +114,7 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
                 resident.ResidentId, resident.Name, "—",
                 Money.Zero, Money.Zero, Money.Zero,
                 RentSubtotal: resident.Share,
-                Kitty: Money.Zero, Fines: Money.Zero, Reimbursements: resident.Reimbursements, Discounts: Money.Zero));
+                Kitty: resident.Kitty, Fines: resident.Fines, Reimbursements: resident.Reimbursements, Discounts: Money.Zero));
         }
 
         foreach (var item in month.Expenses)

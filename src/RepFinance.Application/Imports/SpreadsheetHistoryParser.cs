@@ -239,7 +239,10 @@ public static class SpreadsheetHistoryParser
 
             foreach (var line in blocks[i].Lines.Where(l => l.Amount < 0m))
                 monthOf(dated[i]).Expenses.Add(line with { Amount = -line.Amount });
-            // Positive lines are the residents' rent; what each one paid comes from tab 4.
+
+            // Positive lines are each one's rent (tab 4 has the same values) and fines ("Multa"), which tab 4 does not have.
+            foreach (var line in blocks[i].Lines.Where(l => l.Amount > 0m && Normalize(l.What).Contains("MULTA", StringComparison.Ordinal)))
+                monthOf(dated[i]).Fines.Add(line);
         }
 
         return (dated.Min()!, dated.Max()!);
@@ -378,7 +381,12 @@ public sealed record ParsedRoom(string Name, decimal Score, int Capacity);
 public sealed record ParsedOccupant(string Name, string Room);
 
 /// <summary>One month in system terms (named after its expenses).</summary>
-public sealed record ParsedMonth(ReferenceMonth Month, List<ParsedAmount> Residents, List<ParsedLine> Expenses);
+/// <param name="Residents">Each one's share of the expenses (tab 4): before kitty, fines and discounts.</param>
+public sealed record ParsedMonth(ReferenceMonth Month, List<ParsedAmount> Residents, List<ParsedLine> Expenses)
+{
+    /// <summary>"Multa" lines of tab 1 (positive): charged on top of the share.</summary>
+    public List<ParsedLine> Fines { get; } = new();
+}
 
 /// <param name="Name">As written in the spreadsheet (nicknames vary: they are mapped to residents on import).</param>
 public sealed record ParsedAmount(string Name, decimal Amount);
