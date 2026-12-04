@@ -114,7 +114,7 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
                 resident.ResidentId, resident.Name, "—",
                 Money.Zero, Money.Zero, Money.Zero,
                 RentSubtotal: resident.Share,
-                Kitty: resident.Kitty, Fines: resident.Fines, Reimbursements: resident.Reimbursements, Discounts: Money.Zero));
+                Kitty: resident.Kitty, Fines: Money.Zero, Reimbursements: Money.Zero, Discounts: resident.Discounts));
         }
 
         foreach (var item in month.Expenses)

@@ -17,17 +17,28 @@ O saldo acumulado não precisa bater com o banco, porque as transferências para
 
 ## Importando a planilha
 
-1. **Prévia** (`POST /api/imports/spreadsheet/preview`): lê o .xlsx e mostra os meses, os nomes e as categorias. Nada é salvo.
-2. **Importação** (`POST /api/imports/spreadsheet`): uma transação só. Meses que já existem nunca são tocados.
+Cada aba tem um papel, e o histórico vem da que o tem completo:
 
-Como a planilha é lida:
-- **Aba 4:** cada coluna é o mês em que o aluguel foi **pago**. No sistema, o mês leva o nome das despesas, então a
-  coluna "Setembro/2026" vira 2026-08. O ano sai da última coluna com valor, que não pode estar no futuro.
-- **Aba 1:** blocos "GASTOS <mês>". Os rótulos têm erros (dois "abril" seguidos em 2026), então cada bloco é datado
-  pelos **valores de aluguel** que ele contém: eles batem com uma coluna da aba 4. Só os blocos sem pagamentos (o mais
-  recente) seguem a ordem.
-- Mês com valores na aba 4 entra **fechado** e quitado. Mês só com despesas entra **aberto**, para terminar no Fechamento.
+| Aba | Papel | O que a importação usa |
+|---|---|---|
+| 2 · Contas do Mês | **O histórico**: um mês por linha desde 2021, total de cada conta, Gasto Total, Arrecadado, Lucro | Os meses e as despesas. Linha sem Arrecadado = mês que está fechando |
+| 4 · Controle de Pagamentos | Quem morou, quanto tempo e a parte de cada um | Os moradores de cada mês e a parte de cada um |
+| 3 · Cálculo do Aluguel | O cálculo do mês que está fechando | Quartos, notas, vagas, quem mora onde, % da área comum, caixinha |
+| 1 · Fluxo de Caixa | Área de trabalho do fechamento | Só o último bloco: as compras do mês aberto e quem pagou cada uma |
+
+- Cada mês passado entra **fechado** e soma igual à aba 2: as contas somam o Gasto Total, o que os moradores
+  pagaram soma o Arrecadado. A diferença entre o Arrecadado e as partes da aba 4 (quase sempre a caixinha) é dividida
+  igualmente entre os moradores do mês.
+- Mês da aba 2 sem coluna na aba 4: mesmos moradores do mês anterior, nas mesmas proporções (aparece um aviso).
+- O mês que está fechando entra **aberto**, com as compras do último bloco da aba 1 (se somarem o gasto da aba 2) e
+  os moradores nos quartos da aba 3. É só conferir e publicar.
 - Mês importado não pode ser reaberto: os valores foram registrados na planilha, não calculados aqui.
+
+### O que deu errado nas primeiras versões (e por quê)
+
+A primeira versão tirava as despesas dos blocos da aba 1. Mas a aba 1 é uma área de trabalho: os rótulos nem sempre
+batem com o mês (em 2026, "ABRIL" e "Maio" eram fevereiro e março) e há blocos extras. Tentar adivinhar o mês de cada
+bloco gerou meses abertos que não existiam. A aba 2 já tem tudo consolidado, mês a mês, então ela virou a base.
 
 **Nenhum nome de pessoa está no código** (o repositório é público). Os apelidos vêm do arquivo e são ligados aos
 moradores na tela de prévia.
