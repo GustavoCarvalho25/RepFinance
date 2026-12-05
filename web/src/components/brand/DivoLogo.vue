@@ -5,6 +5,7 @@
  * - mark: the two rings alone
  * - mono: the rings in the current text colour, for "feito com Divo" inside a house, where the house's colours rule
  * The design system "Divo — identidade visual" has the rules.
+ * Size comes from the page (main.css sets each place's height); the SVG keeps its proportions.
  */
 withDefaults(defineProps<{ variant?: 'full' | 'mark' | 'mono'; dark?: boolean }>(), { variant: 'full', dark: false })
 </script>
@@ -28,13 +29,6 @@ withDefaults(defineProps<{ variant?: 'full' | 'mark' | 'mono'; dark?: boolean }>
 </template>
 
 <style scoped>
-.divo-logo,
-.divo-mark {
-  display: block;
-  height: 100%;
-  width: auto;
-}
-
 .letters {
   stroke: var(--divo-tinta);
 }
