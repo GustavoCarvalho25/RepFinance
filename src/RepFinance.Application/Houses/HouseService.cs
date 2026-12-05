@@ -10,7 +10,7 @@ namespace RepFinance.Application.Houses;
 /// <param name="PrimaryColor">The house's main colour (#RRGGBB) or null for RepFin's default; same for <paramref name="SidebarColor"/>.</param>
 public sealed record HouseDto(
     Guid Id, string Name, string Slug, string? Role, int MemberCount, string? PrimaryColor, string? SidebarColor,
-    string? PixKey = null, string? PixReceiverName = null, string? PixCity = null);
+    string? PixKey = null, string? PixReceiverName = null, string? PixCity = null, bool LegacySpreadsheetImport = false);
 
 public sealed record SetPixRequest(string? Key, string? ReceiverName, string? City);
 
@@ -83,5 +83,5 @@ public sealed class HouseService(IHouseRepository houses, IUnitOfWork unitOfWork
 
     private static HouseDto ToDto(House house, Guid userId) =>
         new(house.Id, house.Name, house.Slug, house.RoleOf(userId)?.ToString(), house.Members.Count, house.PrimaryColor, house.SidebarColor,
-            house.PixKey, house.PixReceiverName, house.PixCity);
+            house.PixKey, house.PixReceiverName, house.PixCity, house.LegacySpreadsheetImport);
 }

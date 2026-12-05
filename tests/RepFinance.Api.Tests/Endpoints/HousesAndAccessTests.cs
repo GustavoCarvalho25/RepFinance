@@ -50,6 +50,22 @@ public class HousesAndAccessTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Fact]
+    public async Task TheOldSpreadsheetImporter_IsOnlyForTheHousesTheAdminAllowed()
+    {
+        // Arrange: a new house, without the feature
+        var other = await PostAsync<HouseDto>("/api/houses", new { name = "Casa Nova" });
+        var client = NewClientSignedIn(other.Id);
+        var form = new MultipartFormDataContent { { new ByteArrayContent([1, 2, 3]), "file", "planilha.xlsx" } };
+
+        // Act
+        var response = await client.PostAsync("/api/imports/spreadsheet/preview", form);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        other.LegacySpreadsheetImport.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task WithoutSigningIn_OrWithoutTheHeader_NothingHappens()
     {
         var anonymous = factory.CreateClient();

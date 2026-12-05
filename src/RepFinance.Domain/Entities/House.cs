@@ -37,6 +37,14 @@ public sealed class House : Entity, IAggregateRoot
 
     public IReadOnlyCollection<HouseMember> Members => _members.AsReadOnly();
 
+    /// <summary>
+    /// The importer of one specific old spreadsheet (the república that started RepFin). Turned on by the platform
+    /// admin for that house only; every other house imports through the RepFin template.
+    /// </summary>
+    public bool LegacySpreadsheetImport { get; private set; }
+
+    public void AllowLegacySpreadsheetImport(bool allowed) => LegacySpreadsheetImport = allowed;
+
     public House(string name, string slug, DateTimeOffset createdAt)
     {
         Name = Guard.Against.NullOrWhiteSpace(name, nameof(name)).Trim();
