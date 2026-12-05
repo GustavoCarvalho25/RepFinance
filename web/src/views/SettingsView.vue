@@ -14,6 +14,9 @@ import HouseTab from '../components/settings/HouseTab.vue'
 import TemplateImportTab from '../components/settings/TemplateImportTab.vue'
 import SelectButton from 'primevue/selectbutton'
 import { ref } from 'vue'
+import { useSession } from '../stores/session'
+
+const session = useSession()
 
 /** Most houses use the RepFin template; the old VaiDaNada spreadsheet keeps its own importer. */
 const importMode = ref<'template' | 'legacy'>('template')
@@ -46,6 +49,7 @@ const importMode = ref<'template' | 'legacy'>('template')
       <TabPanel value="rules"><ImportRulesTab /></TabPanel>
       <TabPanel value="import">
         <SelectButton
+          v-if="session.house?.legacySpreadsheetImport"
           v-model="importMode"
           :options="[
             { label: 'Modelo do RepFin', value: 'template' },
@@ -57,7 +61,7 @@ const importMode = ref<'template' | 'legacy'>('template')
           aria-label="Formato da planilha"
           class="import-mode"
         />
-        <TemplateImportTab v-if="importMode === 'template'" />
+        <TemplateImportTab v-if="importMode === 'template' || !session.house?.legacySpreadsheetImport" />
         <ImportSpreadsheetTab v-else />
       </TabPanel>
     </TabPanels>

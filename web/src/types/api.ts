@@ -344,6 +344,8 @@ export interface House {
   pixKey: string | null
   pixReceiverName: string | null
   pixCity: string | null
+  /** The platform admin turned on the old VaiDaNada spreadsheet importer for this house */
+  legacySpreadsheetImport: boolean
 }
 
 export interface Me {
