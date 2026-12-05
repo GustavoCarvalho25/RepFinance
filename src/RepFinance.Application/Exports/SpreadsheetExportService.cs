@@ -50,7 +50,7 @@ public sealed class SpreadsheetExportService(IBillingPeriodRepository billingPer
             .ToList();
 
         var sheets = new[] { CashFlow(periods), Bills(periods), Payments(periods) };
-        var name = first == last ? $"repfinance-{first}.xlsx" : $"repfinance-{first}-a-{last}.xlsx";
+        var name = first == last ? $"divo-{first}.xlsx" : $"divo-{first}-a-{last}.xlsx";
         return new SpreadsheetExportFile(name, writer.Write(sheets));
     }
 

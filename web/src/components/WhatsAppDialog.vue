@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
-import Checkbox from 'primevue/checkbox'
+import { useRouter } from 'vue-router'
 import { useSession } from '../stores/session'
 import { useToast } from 'primevue/usetoast'
 import { billingPeriodsApi } from '../api/billingPeriods'
@@ -16,17 +16,22 @@ const { busy, run } = useAction()
 const toast = useToast()
 const message = ref('')
 const session = useSession()
-const includePix = ref(false)
+const router = useRouter()
+
+/** Residents open their own page from the group: amounts, details and the Pix QR Code are there. */
+function portalLink() {
+  const path = router.resolve({ name: 'portal', params: { houseId: session.houseId ?? '' } }).href
+  return new URL(path, window.location.origin).toString()
+}
 
 async function load() {
   message.value = ''
-  message.value = (await run(() => billingPeriodsApi.whatsAppMessage(props.month, includePix.value))) ?? ''
+  message.value = (await run(() => billingPeriodsApi.whatsAppMessage(props.month, portalLink()))) ?? ''
 }
 
 watch(visible, (isVisible) => {
   if (isVisible) load()
 })
-watch(includePix, load)
 
 async function copy() {
   await navigator.clipboard.writeText(message.value)
@@ -36,10 +41,6 @@ async function copy() {
 
 <template>
   <Dialog v-model:visible="visible" modal header="Mensagem para o grupo" :style="{ width: '34rem' }">
-    <label v-if="session.house?.pixKey" class="pix-toggle">
-      <Checkbox v-model="includePix" binary />
-      Incluir o Pix copia e cola de cada um, com o valor exato
-    </label>
     <Textarea v-model="message" rows="16" class="message" :disabled="busy" aria-label="Mensagem" />
     <template #footer>
       <Button label="Fechar" text @click="visible = false" />
@@ -49,15 +50,6 @@ async function copy() {
 </template>
 
 <style scoped>
-.pix-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-  font-size: 0.93rem;
-  cursor: pointer;
-}
-
 .message {
   width: 100%;
   font-family: var(--font-body);

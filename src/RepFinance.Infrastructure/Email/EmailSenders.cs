@@ -12,7 +12,7 @@ public sealed class EmailOptions
     public int Port { get; set; } = 587;
     public string? User { get; set; }
     public string? Password { get; set; }
-    public string From { get; set; } = "RepFin <nao-responda@repfin.app>";
+    public string From { get; set; } = "Divo <nao-responda@repfin.app>";
     public bool EnableSsl { get; set; } = true;
 }
 

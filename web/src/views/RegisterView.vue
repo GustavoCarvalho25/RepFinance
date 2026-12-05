@@ -43,7 +43,7 @@ async function submit() {
     <section class="auth-card">
       <div class="auth-brand">
         <span class="brand-mark" aria-hidden="true">R</span>
-        <span>RepFin</span>
+        <span>Divo</span>
       </div>
 
       <template v-if="waiting">

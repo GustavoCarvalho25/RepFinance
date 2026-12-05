@@ -5,7 +5,7 @@ import { definePreset } from '@primeuix/themes'
  * Aura with a "jabuticaba" primary: a deep purple that is ours, instead of PrimeVue's default emerald.
  * Status colours (paid, owing, refund) keep their own meaning and live in main.css.
  */
-/** RepFin's own palette; a house with its own colour replaces it at runtime (utils/branding.ts). */
+/** Divo's own palette; a house with its own colour replaces it at runtime (utils/branding.ts). */
 export const jabuticaba = {
   50: '#f6f1fa',
   100: '#ebdff4',

@@ -1,7 +1,7 @@
 import { palette, updatePrimaryPalette } from '@primeuix/themes'
 import { jabuticaba } from '../theme'
 
-/** RepFin's default colours (the jabuticaba purple and the ink of the side menu). */
+/** Divo's default colours (the jabuticaba purple and the ink of the side menu). */
 export const defaultColors = { primary: jabuticaba[600], sidebar: '#1e2340' }
 
 /** Ready-made pairs (main colour + menu) that read well with white text. */
@@ -15,7 +15,7 @@ export const colorPresets = [
 ]
 
 /**
- * Paints the screens with a house's colours (or RepFin's). PrimeVue gets a whole palette generated from one
+ * Paints the screens with a house's colours (or Divo's). PrimeVue gets a whole palette generated from one
  * colour (buttons, highlights, focus); our own CSS reads the variables set here.
  */
 export function applyBranding(primary?: string | null, sidebar?: string | null) {

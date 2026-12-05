@@ -22,10 +22,10 @@ public sealed class House : Entity, IAggregateRoot
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>Main colour of the house's screens ("#RRGGBB"); null = RepFin's default.</summary>
+    /// <summary>Main colour of the house's screens ("#RRGGBB"); null = Divo's default.</summary>
     public string? PrimaryColor { get; private set; }
 
-    /// <summary>Colour of the side menu ("#RRGGBB"); null = RepFin's default.</summary>
+    /// <summary>Colour of the side menu ("#RRGGBB"); null = Divo's default.</summary>
     public string? SidebarColor { get; private set; }
 
     /// <summary>Pix key residents pay to (chosen by the treasurer); null = no Pix in the bills.</summary>
@@ -38,8 +38,8 @@ public sealed class House : Entity, IAggregateRoot
     public IReadOnlyCollection<HouseMember> Members => _members.AsReadOnly();
 
     /// <summary>
-    /// The importer of one specific old spreadsheet (the república that started RepFin). Turned on by the platform
-    /// admin for that house only; every other house imports through the RepFin template.
+    /// The importer of one specific old spreadsheet (the república that started Divo). Turned on by the platform
+    /// admin for that house only; every other house imports through the Divo template.
     /// </summary>
     public bool LegacySpreadsheetImport { get; private set; }
 

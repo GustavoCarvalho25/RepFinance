@@ -35,7 +35,7 @@ async function save() {
     <section class="auth-card">
       <div class="auth-brand">
         <span class="brand-mark" aria-hidden="true">R</span>
-        <span>RepFin</span>
+        <span>Divo</span>
       </div>
 
       <Message v-if="!email || !token" severity="warn" :closable="false">Link incompleto. Abra de novo o link que você recebeu.</Message>

@@ -51,7 +51,7 @@ async function accept() {
     <section class="auth-card">
       <div class="auth-brand">
         <span class="brand-mark" aria-hidden="true">R</span>
-        <span>RepFin</span>
+        <span>Divo</span>
       </div>
 
       <Message v-if="loadError" severity="error" :closable="false">{{ loadError }}</Message>

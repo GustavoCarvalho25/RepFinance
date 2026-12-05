@@ -103,8 +103,8 @@ internal static class BillingPeriodEndpoints
                 TypedResults.Ok(await service.ReopenAsync(month, ct)))
             .WithSummary("Reopens a published month to fix a mistake");
 
-        group.MapGet("/{month}/whatsapp-message", async (string month, BillingPeriodService service, CancellationToken ct, bool pix = false) =>
-                TypedResults.Text(await service.GetWhatsAppMessageAsync(month, pix, ct)))
+        group.MapGet("/{month}/whatsapp-message", async (string month, BillingPeriodService service, CancellationToken ct, string? link = null) =>
+                TypedResults.Text(await service.GetWhatsAppMessageAsync(month, link, ct)))
             .WithSummary("Text ready to paste in the WhatsApp group");
 
         return app;

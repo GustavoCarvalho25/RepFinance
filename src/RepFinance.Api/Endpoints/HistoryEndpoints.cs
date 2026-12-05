@@ -29,7 +29,7 @@ internal static class HistoryEndpoints
                 TypedResults.Ok(await service.GetMonthAsync(month, ct)))
             .WithSummary("Every line that moved (or did not move) money in a month");
 
-        // The RepFin template: any house fills in a plain Excel file with its history
+        // The Divo template: any house fills in a plain Excel file with its history
         var template = app.MapGroup("/imports/template").WithTags("Import").DisableAntiforgery();
 
         template.MapGet("/", (TemplateImportService service) =>
@@ -62,7 +62,7 @@ internal static class HistoryEndpoints
                 var house = houseId is { } id ? await services.GetRequiredService<RepFinance.Domain.Repositories.IHouseRepository>().GetByIdAsync(id) : null;
                 return house is { LegacySpreadsheetImport: true }
                     ? await next(context)
-                    : Results.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Esta casa importa pelo modelo do RepFin.");
+                    : Results.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Esta casa importa pelo modelo do Divo.");
             });
 
         imports.MapPost("/preview", async (IFormFile file, HistoryImportService service, CancellationToken ct) =>

@@ -18,7 +18,7 @@ import { useSession } from '../stores/session'
 
 const session = useSession()
 
-/** Most houses use the RepFin template; the old VaiDaNada spreadsheet keeps its own importer. */
+/** Most houses use the Divo template; the old VaiDaNada spreadsheet keeps its own importer. */
 const importMode = ref<'template' | 'legacy'>('template')
 </script>
 
@@ -52,7 +52,7 @@ const importMode = ref<'template' | 'legacy'>('template')
           v-if="session.house?.legacySpreadsheetImport"
           v-model="importMode"
           :options="[
-            { label: 'Modelo do RepFin', value: 'template' },
+            { label: 'Modelo do Divo', value: 'template' },
             { label: 'Planilha da VaiDaNada (formato antigo)', value: 'legacy' },
           ]"
           option-label="label"

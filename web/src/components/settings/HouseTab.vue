@@ -110,7 +110,7 @@ async function saveColors() {
   const isDefault = primary.value.toLowerCase() === defaultColors.primary && sidebar.value.toLowerCase() === defaultColors.sidebar
   await run(
     () => session.changeColors(id, isDefault ? null : primary.value, isDefault ? null : sidebar.value),
-    isDefault ? 'Cores do RepFin de volta' : 'Cores salvas',
+    isDefault ? 'Cores do Divo de volta' : 'Cores salvas',
   )
 }
 </script>
@@ -230,7 +230,7 @@ async function saveColors() {
 
       <div class="actions">
         <Button type="submit" label="Salvar cores" :loading="busy" :disabled="!valid || !changed" />
-        <Button type="button" label="Usar as cores do RepFin" text @click="pick(defaultColors)" />
+        <Button type="button" label="Usar as cores do Divo" text @click="pick(defaultColors)" />
       </div>
     </form>
   </div>

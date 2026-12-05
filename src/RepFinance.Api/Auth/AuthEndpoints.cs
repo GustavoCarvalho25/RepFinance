@@ -92,9 +92,9 @@ internal static class AuthEndpoints
                 {
                     var link = await ResetLinkAsync(user, users, PublicUrl(http, configuration));
                     var name = System.Net.WebUtility.HtmlEncode(user.DisplayName);
-                    await email.SendAsync(user.Email!, "RepFin: criar uma nova senha",
+                    await email.SendAsync(user.Email!, "Divo: criar uma nova senha",
                         $"<p>Olá, {name}!</p>" +
-                        "<p>Para criar uma nova senha no RepFin, abra o link abaixo. Ele vale por 2 horas.</p>" +
+                        "<p>Para criar uma nova senha no Divo, abra o link abaixo. Ele vale por 2 horas.</p>" +
                         $"<p><a href=\"{link}\">{link}</a></p>" +
                         "<p>Se não foi você quem pediu, ignore este e-mail: sua senha continua a mesma.</p>");
                 }

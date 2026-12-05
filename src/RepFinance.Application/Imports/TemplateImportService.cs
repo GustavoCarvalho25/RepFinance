@@ -20,7 +20,7 @@ public sealed record TemplateImportResultDto(
     int ImportedMonths, IReadOnlyList<string> SkippedMonths, IReadOnlyList<string> CreatedResidents, int Rooms, IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// The RepFin import template: any house fills in a plain Excel file (residents, rooms, expenses and what each one
+/// The Divo import template: any house fills in a plain Excel file (residents, rooms, expenses and what each one
 /// was charged and paid per month) and brings its history in. Columns are found by their title, so their order does
 /// not matter; the "Instruções" sheet explains each one.
 /// </summary>
@@ -68,11 +68,11 @@ public sealed class TemplateImportService(
 
         var instructions = new List<IReadOnlyList<ExportCell>>
         {
-            new[] { H("Como preencher o modelo de importação do RepFin") },
+            new[] { H("Como preencher o modelo de importação do Divo") },
             Line(""),
             Line("Preencha as abas Moradores, Quartos, Despesas e Cobranças, a partir da linha 2 (a linha 1 são os títulos)."),
             Line("A ordem das colunas pode mudar; os títulos não. Linhas vazias são ignoradas."),
-            Line("Meses que já existem na casa não são importados de novo. Antes de gravar, o RepFin mostra uma prévia."),
+            Line("Meses que já existem na casa não são importados de novo. Antes de gravar, o Divo mostra uma prévia."),
             Line(""),
             new[] { H("Formatos") },
             Line("Mês", "2026-01 ou 01/2026"),
@@ -101,7 +101,7 @@ public sealed class TemplateImportService(
             Line("Valor pago", "Quanto ela pagou (vazio = não pagou)."),
             Line("Data do pagamento", "Opcional. Sem data, conta o último dia do mês."),
             Line(""),
-            Line("Um mês com despesas mas sem cobranças só entra se for o último: ele fica aberto para você fechar no RepFin."),
+            Line("Um mês com despesas mas sem cobranças só entra se for o último: ele fica aberto para você fechar no Divo."),
         };
 
         var sheets = new List<ExportSheet>
@@ -113,7 +113,7 @@ public sealed class TemplateImportService(
             new(ChargesSheet, [new[] { H("Mês"), H("Morador"), H("Valor cobrado"), H("Valor pago"), H("Data do pagamento") }], [10, 24, 16, 14, 18]),
         };
 
-        return new SpreadsheetExportFile("repfin-modelo-de-importacao.xlsx", writer.Write(sheets));
+        return new SpreadsheetExportFile("divo-modelo-de-importacao.xlsx", writer.Write(sheets));
     }
 
     // ---------- reading a filled template ----------
@@ -145,7 +145,7 @@ public sealed class TemplateImportService(
         var warnings = new List<string>();
 
         if (Sheet(sheets, ExpensesSheet) is null && Sheet(sheets, ChargesSheet) is null)
-            throw new ArgumentException("Esta planilha não é o modelo do RepFin: faltam as abas Despesas e Cobranças. Baixe o modelo e preencha nele.");
+            throw new ArgumentException("Esta planilha não é o modelo do Divo: faltam as abas Despesas e Cobranças. Baixe o modelo e preencha nele.");
 
         var residentRows = Rows(Sheet(sheets, ResidentsSheet));
         var residentList = residentRows
