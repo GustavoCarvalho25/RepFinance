@@ -90,21 +90,28 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 
 app.UseExceptionHandler();
+
+// In production the API also serves the built frontend (wwwroot): one address, so the sign-in cookie is first-party
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseCors();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<RequestContextMiddleware>();
 
+// Locally the database always follows the code: pulling a branch with new migrations is enough.
+// In production only when Database:MigrateOnStartup=true (the free host has no deploy step to run them).
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var database = scope.ServiceProvider.GetRequiredService<RepFinance.Infrastructure.Persistence.RepFinanceDbContext>();
+    await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.MigrateAsync(database.Database);
+}
+
 if (app.Environment.IsDevelopment())
 {
-    // Locally the database always follows the code: pulling a branch with new migrations is enough.
-    // In production migrations are applied on purpose, as a deploy step, never silently at startup.
-    await using (var scope = app.Services.CreateAsyncScope())
-    {
-        var database = scope.ServiceProvider.GetRequiredService<RepFinance.Infrastructure.Persistence.RepFinanceDbContext>();
-        await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.MigrateAsync(database.Database);
-    }
 
     app.MapOpenApi();                    // GET /openapi/v1.json
     app.MapScalarApiReference(options => // GET /scalar  (interactive UI, the modern replacement for Swagger UI)
@@ -140,6 +147,9 @@ house.MapHistoryEndpoints();
 house.MapPortalEndpoints();
 house.MapInviteCreation();
 house.MapMemberEndpoints();
+
+// Any other path that is not the API is a page of the frontend (Vue router): send its index.html
+app.MapFallbackToFile("{*path:regex(^(?!api/|health).*$)}", "index.html");
 
 app.Run();
 

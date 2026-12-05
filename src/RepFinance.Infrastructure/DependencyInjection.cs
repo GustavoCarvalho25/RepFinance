@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,9 @@ public static class DependencyInjection
         // (In RefactorScore repositories were Singletons, which is fine for MongoClient but would
         // share a single DbContext across all requests here.)
         services.AddDbContext<RepFinanceDbContext>(options => options.UseNpgsql(connectionString));
+
+        // The keys that sign the sign-in cookie live in the database, so restarts and deploys keep people signed in
+        services.AddDataProtection().PersistKeysToDbContext<RepFinanceDbContext>().SetApplicationName("divo");
 
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<RepFinanceDbContext>());
         services.AddScoped<IBillingPeriodRepository, BillingPeriodRepository>();
