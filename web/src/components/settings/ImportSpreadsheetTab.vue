@@ -321,8 +321,8 @@ h3 {
 
 .suggest {
   border: 0;
-  background: var(--jabuticaba-soft);
-  color: var(--jabuticaba);
+  background: var(--brand-soft);
+  color: var(--brand);
   border-radius: 999px;
   padding: 0.15rem 0.6rem;
   font: inherit;

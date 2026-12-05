@@ -183,7 +183,7 @@ const evolutionChart = computed(() => {
           type: 'line',
           label: 'Média do período',
           data: periodMonths.value.map(() => perMonth.value),
-          borderColor: '#1e2340',
+          borderColor: '#241634',
           borderDash: [6, 4],
           borderWidth: 1.5,
           pointRadius: 0,
@@ -533,7 +533,7 @@ const lineRows = computed(() =>
   margin-top: 0.75rem;
   padding: 0.35rem 0.5rem 0.35rem 0.75rem;
   border-radius: var(--radius-control);
-  background: var(--jabuticaba-soft);
+  background: var(--brand-soft);
   width: fit-content;
 }
 
@@ -630,8 +630,8 @@ const lineRows = computed(() =>
 }
 
 .ranking-item.is-selected {
-  background: var(--jabuticaba-soft);
-  box-shadow: inset 3px 0 0 var(--jabuticaba);
+  background: var(--brand-soft);
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 
 .ranking-item.is-dimmed {

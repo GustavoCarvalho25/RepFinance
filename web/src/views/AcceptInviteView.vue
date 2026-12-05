@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import AuthShell from '../components/brand/AuthShell.vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -9,6 +10,7 @@ import SelectButton from 'primevue/selectbutton'
 import { errorMessage } from '../api/http'
 import { invitesApi, type InviteInfo } from '../api/portal'
 import { useSession } from '../stores/session'
+import { applyBranding } from '../utils/branding'
 
 /** A resident opens the link the treasurer sent: creates an account (or uses theirs) and lands in the portal. */
 const props = defineProps<{ token: string }>()
@@ -26,10 +28,14 @@ onMounted(async () => {
   try {
     info.value = await invitesApi.info(props.token)
     form.value.name = info.value.residentName ?? ''
+    // The invite opens in the house's colours (buttons included); leaving it brings Divo's back
+    applyBranding(info.value.primaryColor, info.value.sidebarColor)
   } catch (e) {
     loadError.value = errorMessage(e)
   }
 })
+
+onUnmounted(() => applyBranding())
 
 async function accept() {
   busy.value = true
@@ -47,12 +53,8 @@ async function accept() {
 </script>
 
 <template>
-  <main class="auth-page">
+  <AuthShell :house="info ? { name: info.houseName, primaryColor: info.primaryColor, sidebarColor: info.sidebarColor } : null">
     <section class="auth-card">
-      <div class="auth-brand">
-        <span class="brand-mark" aria-hidden="true">R</span>
-        <span>Divo</span>
-      </div>
 
       <Message v-if="loadError" severity="error" :closable="false">{{ loadError }}</Message>
 
@@ -105,5 +107,5 @@ async function accept() {
         </form>
       </template>
     </section>
-  </main>
+  </AuthShell>
 </template>

@@ -33,6 +33,9 @@ export interface InviteInfo {
   /** null for a general house invite */
   residentName: string | null
   usable: boolean
+  /** the house's colours, so the invite opens in them (null = Divo's) */
+  primaryColor?: string | null
+  sidebarColor?: string | null
 }
 
 export const invitesApi = {

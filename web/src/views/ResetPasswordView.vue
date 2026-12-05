@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AuthShell from '../components/brand/AuthShell.vue'
 import { ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import Button from 'primevue/button'
@@ -31,12 +32,8 @@ async function save() {
 </script>
 
 <template>
-  <main class="auth-page">
+  <AuthShell>
     <section class="auth-card">
-      <div class="auth-brand">
-        <span class="brand-mark" aria-hidden="true">R</span>
-        <span>Divo</span>
-      </div>
 
       <Message v-if="!email || !token" severity="warn" :closable="false">Link incompleto. Abra de novo o link que você recebeu.</Message>
 
@@ -60,5 +57,5 @@ async function save() {
         </form>
       </template>
     </section>
-  </main>
+  </AuthShell>
 </template>

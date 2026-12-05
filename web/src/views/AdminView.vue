@@ -16,6 +16,7 @@ import TabPanel from 'primevue/tabpanel'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import { adminApi, type AdminHouse, type AdminMonth, type AdminOverview, type AdminUser } from '../api/admin'
+import DivoLogo from '../components/brand/DivoLogo.vue'
 import ColumnFilter from '../components/ColumnFilter.vue'
 import { useAction } from '../composables/useAction'
 import { useTableFilters } from '../composables/useTableFilters'
@@ -193,9 +194,9 @@ function removeMember(house: AdminHouse, userId: string, name: string) {
 <template>
   <main class="admin-page">
     <header class="admin-header">
-      <div class="auth-brand">
-        <span class="brand-mark" aria-hidden="true">R</span>
-        <span>Divo · admin</span>
+      <div class="admin-brand">
+        <DivoLogo class="admin-logo" />
+        <span>admin</span>
       </div>
       <RouterLink :to="{ name: 'houses' }" class="back">Voltar para as casas</RouterLink>
     </header>

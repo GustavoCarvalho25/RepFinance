@@ -260,7 +260,7 @@ const rows = computed(() =>
   margin-bottom: 1rem;
   padding: 0.6rem 0.85rem;
   border-radius: var(--radius-control);
-  background: var(--jabuticaba-soft);
+  background: var(--brand-soft);
 }
 
 .access {
