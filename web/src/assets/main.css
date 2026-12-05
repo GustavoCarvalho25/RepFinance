@@ -37,6 +37,14 @@
   box-sizing: border-box;
 }
 
+/* Divo's logo (components/brand/DivoLogo.vue): each place sets the height, the width follows */
+.divo-logo,
+.divo-mark {
+  display: block;
+  width: auto;
+  height: 2rem;
+}
+
 html {
   font-family: var(--font-body);
   font-size: 15px;
