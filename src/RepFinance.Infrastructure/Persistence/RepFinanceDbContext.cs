@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -18,9 +19,11 @@ namespace RepFinance.Infrastructure.Persistence;
 /// <item>saving: new rows get the current house; saving house data without a house is refused.</item>
 /// </list>
 /// Identity's tables (accounts) live here too, but are not per house: a person can be in many houses.
+/// So do the keys that sign the sign-in cookie (<see cref="DataProtectionKeys"/>): kept in the database, a deploy
+/// or a restart does not sign everyone out (the free host has no disk that survives).
 /// </summary>
 public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> options, ICurrentHouse? currentHouse = null)
-    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options), IUnitOfWork
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options), IUnitOfWork, IDataProtectionKeyContext
 {
     public const string HouseIdColumn = "HouseId";
 
@@ -29,6 +32,7 @@ public sealed class RepFinanceDbContext(DbContextOptions<RepFinanceDbContext> op
         [typeof(Resident), typeof(Room), typeof(BillingPeriod), typeof(RecurringExpense), typeof(ImportRule), typeof(ResidentPurchase)];
 
     public DbSet<House> Houses => Set<House>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<Resident> Residents => Set<Resident>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<BillingPeriod> BillingPeriods => Set<BillingPeriod>();

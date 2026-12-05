@@ -1,5 +1,13 @@
 # Build context: repository root
-#   docker build -f src/RepFinance.Api/Dockerfile -t repfinance-api .
+#   docker build -f src/RepFinance.Api/Dockerfile -t divo .
+# One image: the API, serving the built Vue frontend from wwwroot (same address, first-party cookie).
+
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY web/package*.json ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+COPY web/ ./
+RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
@@ -21,5 +29,6 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 COPY --from=build /app/publish .
+COPY --from=web /web/dist ./wwwroot
 USER $APP_UID
 ENTRYPOINT ["dotnet", "RepFinance.Api.dll"]
