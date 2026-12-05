@@ -1,4 +1,4 @@
-# RepFin SaaS — plano
+# Divo SaaS — plano
 
 > Branch `saas`. A `main` continua sendo o sistema da nossa rep, em uso. Correções da `main` entram aqui com merge periódico (`main` → `saas`); nada daqui volta para a `main` até a virada.
 
@@ -47,7 +47,7 @@ Hoje as categorias são um `enum` fixo. Elas passam a ser uma tabela por casa, c
 ## Identidade visual
 
 - Por casa: nome de exibição, logo e cor principal. A paleta do PrimeVue é gerada a partir de uma cor.
-- Ou o visual padrão do RepFin.
+- Ou o visual padrão do Divo.
 - Depois: subdomínio (`vaidanada.repfin.app`).
 
 ## Técnica
@@ -86,7 +86,7 @@ Hoje as categorias são um `enum` fixo. Elas passam a ser uma tabela por casa, c
 
 ## Decisões em aberto
 
-- Nome do produto: **RepFin** (domínio a escolher).
+- Nome do produto: **Divo** (antes RepFin; domínio e registro no INPI a checar).
 - Planos e preço, por casa ou por número de moradores.
 - Se a importação da planilha antiga e o extrato do Itaú entram para todas as casas ou ficam como "importadores" opcionais.
 

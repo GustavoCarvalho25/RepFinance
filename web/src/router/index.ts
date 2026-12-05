@@ -125,7 +125,7 @@ router.beforeEach(async (to) => {
 router.afterEach((to) => {
   const session = useSession()
   const house = to.params.houseId ? session.house?.name : null
-  document.title = [to.meta.title, house, 'RepFin'].filter(Boolean).join(' · ')
+  document.title = [to.meta.title, house, 'Divo'].filter(Boolean).join(' · ')
 })
 
 // Session expired somewhere (401 from the API): back to the sign-in page, then to where the person was

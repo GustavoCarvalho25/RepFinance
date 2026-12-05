@@ -195,7 +195,7 @@ function removeMember(house: AdminHouse, userId: string, name: string) {
     <header class="admin-header">
       <div class="auth-brand">
         <span class="brand-mark" aria-hidden="true">R</span>
-        <span>RepFin · admin</span>
+        <span>Divo · admin</span>
       </div>
       <RouterLink :to="{ name: 'houses' }" class="back">Voltar para as casas</RouterLink>
     </header>

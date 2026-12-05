@@ -40,7 +40,7 @@ export const exportApi = {
   async spreadsheet(from: string, to: string) {
     const response = await http.get<Blob>('/api/exports/spreadsheet', { params: { from, to }, responseType: 'blob' })
     const disposition = String(response.headers['content-disposition'] ?? '')
-    const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? `repfinance-${from}.xlsx`
+    const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? `divo-${from}.xlsx`
     const url = URL.createObjectURL(response.data)
     const link = document.createElement('a')
     link.href = url
@@ -77,14 +77,14 @@ export interface TemplateImportResult {
   warnings: string[]
 }
 
-/** The RepFin import template: any house fills it in to bring its history. */
+/** The Divo import template: any house fills it in to bring its history. */
 export const templateImportApi = {
   async download() {
     const response = await http.get<Blob>('/api/imports/template', { responseType: 'blob' })
     const url = URL.createObjectURL(response.data)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'repfin-modelo-de-importacao.xlsx'
+    link.download = 'divo-modelo-de-importacao.xlsx'
     document.body.appendChild(link)
     link.click()
     link.remove()

@@ -42,7 +42,7 @@ async function logout() {
       <div class="houses-top">
         <div class="auth-brand">
           <span class="brand-mark" aria-hidden="true">R</span>
-          <span>RepFin</span>
+          <span>Divo</span>
         </div>
         <span class="top-actions">
           <Button v-if="session.me?.isPlatformAdmin" label="Admin" icon="pi pi-shield" text size="small" @click="router.push({ name: 'admin' })" />

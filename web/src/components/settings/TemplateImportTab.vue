@@ -10,7 +10,7 @@ import { templateImportApi, type TemplateImportResult, type TemplatePreview } fr
 import { useAction } from '../../composables/useAction'
 import { formatCurrency, formatMonth } from '../../utils/format'
 
-/** Download the RepFin template, fill it in, send it back: preview first, then import. */
+/** Download the Divo template, fill it in, send it back: preview first, then import. */
 const { busy, run } = useAction()
 const file = ref<File | null>(null)
 const preview = ref<TemplatePreview | null>(null)

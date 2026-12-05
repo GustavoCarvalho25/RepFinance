@@ -814,14 +814,22 @@ const adjustmentRows = computed(() =>
   display: block;
 }
 
-.rules {
-  max-width: 56rem;
-  margin-top: 0;
+.add-row.compact.rules {
+  /* Labels and inputs line up across the row; the hints under the two selects hang below without pushing anything */
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   align-items: start;
+  gap: 0.75rem 1rem;
+  max-width: 64rem;
+  margin-top: 0;
 }
 
-.rules .rule small {
-  min-height: 2.6em;
+.rules .field small {
+  line-height: 1.35;
+}
+
+.rules > .p-button {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 :deep(.missing) {

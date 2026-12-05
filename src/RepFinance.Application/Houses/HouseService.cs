@@ -7,7 +7,7 @@ using RepFinance.Domain.SeedWork;
 namespace RepFinance.Application.Houses;
 
 /// <param name="Role">The caller's role in the house; null when a platform admin sees a house they are not a member of.</param>
-/// <param name="PrimaryColor">The house's main colour (#RRGGBB) or null for RepFin's default; same for <paramref name="SidebarColor"/>.</param>
+/// <param name="PrimaryColor">The house's main colour (#RRGGBB) or null for Divo's default; same for <paramref name="SidebarColor"/>.</param>
 public sealed record HouseDto(
     Guid Id, string Name, string Slug, string? Role, int MemberCount, string? PrimaryColor, string? SidebarColor,
     string? PixKey = null, string? PixReceiverName = null, string? PixCity = null, bool LegacySpreadsheetImport = false);
@@ -48,7 +48,7 @@ public sealed class HouseService(IHouseRepository houses, IUnitOfWork unitOfWork
     public Task<HouseDto> RenameAsync(Guid houseId, RenameHouseRequest request, CancellationToken cancellationToken = default) =>
         ChangeAsync(houseId, house => house.Rename(request.Name), cancellationToken);
 
-    /// <summary>The treasurer picks the house's colours (or goes back to RepFin's).</summary>
+    /// <summary>The treasurer picks the house's colours (or goes back to Divo's).</summary>
     public Task<HouseDto> ChangeColorsAsync(Guid houseId, ChangeHouseColorsRequest request, CancellationToken cancellationToken = default) =>
         ChangeAsync(houseId, house => house.ChangeColors(request.PrimaryColor, request.SidebarColor), cancellationToken);
 

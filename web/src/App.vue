@@ -35,7 +35,7 @@ function switchHouse(houseId: string) {
   router.push({ name, params })
 }
 
-// Inside a house the screens take its colours; sign-in and the house list keep RepFin's
+// Inside a house the screens take its colours; sign-in and the house list keep Divo's
 watch(
   () => [route.meta.bare, session.house?.primaryColor, session.house?.sidebarColor] as const,
   ([bare, primary, sidebar]) => (bare ? applyBranding() : applyBranding(primary, sidebar)),
@@ -90,7 +90,7 @@ function onKeydown(event: KeyboardEvent) {
     <aside id="sidebar" class="sidebar">
       <RouterLink :to="{ name: links[0]!.name }" class="brand" @click="menuOpen = false">
         <span class="brand-mark" aria-hidden="true">{{ session.house?.name.charAt(0).toUpperCase() ?? 'R' }}</span>
-        <span class="nav-label">{{ session.house?.name ?? 'RepFin' }}</span>
+        <span class="nav-label">{{ session.house?.name ?? 'Divo' }}</span>
       </RouterLink>
 
       <div v-if="session.houses.length > 1" class="house-switch nav-label">

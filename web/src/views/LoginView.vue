@@ -38,7 +38,7 @@ async function submit() {
     <section class="auth-card">
       <div class="auth-brand">
         <span class="brand-mark" aria-hidden="true">R</span>
-        <span>RepFin</span>
+        <span>Divo</span>
       </div>
       <h1>Entrar</h1>
       <p class="muted">As contas da casa, divididas sem planilha.</p>

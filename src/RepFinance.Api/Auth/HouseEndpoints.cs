@@ -24,7 +24,7 @@ internal static class HouseEndpoints
 
         group.MapPut("/{houseId:guid}/colors", async (Guid houseId, ChangeHouseColorsRequest request, HouseService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ChangeColorsAsync(houseId, request, ct)))
-            .WithSummary("The house's colours (#RRGGBB), or null for RepFin's default");
+            .WithSummary("The house's colours (#RRGGBB), or null for Divo's default");
 
         group.MapPut("/{houseId:guid}/pix", async (Guid houseId, SetPixRequest request, HouseService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.SetPixAsync(houseId, request, ct)))
