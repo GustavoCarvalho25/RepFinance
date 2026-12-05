@@ -22,9 +22,11 @@ const markStyle = computed(() => ({ background: props.house?.primaryColor ?? 'va
     </aside>
     <aside v-else class="auth-side" aria-hidden="true">
       <DivoLogo dark class="auth-side-logo" />
+      <!-- The logo's two rings, interlocked: lilás over âmbar at the top, âmbar over lilás at the bottom -->
       <svg class="auth-side-rings" viewBox="0 0 240 160">
         <circle cx="150" cy="80" r="58" fill="none" stroke="var(--divo-ambar)" stroke-width="26" />
         <circle cx="96" cy="80" r="58" fill="none" stroke="var(--divo-lilas)" stroke-width="28" />
+        <path d="M160.07 137.12A58 58 0 0 1 99.77 109" fill="none" stroke="var(--divo-ambar)" stroke-width="26" />
       </svg>
       <p class="auth-side-tagline">Dividido e Organizado.</p>
       <p class="auth-side-text">As contas da sua casa, fechadas com praticidade e zelo.</p>
