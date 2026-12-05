@@ -67,6 +67,7 @@ builder.Services.AddScoped<SettlementService>();
 builder.Services.AddScoped<ResidentHistoryService>();
 builder.Services.AddScoped<CashFlowService>();
 builder.Services.AddScoped<HistoryImportService>();
+builder.Services.AddScoped<TemplateImportService>();
 builder.Services.AddSingleton(TimeProvider.System); // injectable clock: tests can replace it
 
 // CORS: in production the frontend (Render static site) lives on another domain than the API.

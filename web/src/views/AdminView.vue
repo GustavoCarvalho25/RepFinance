@@ -7,6 +7,7 @@ import Column from 'primevue/column'
 import Dialog from 'primevue/dialog'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
+import ToggleSwitch from 'primevue/toggleswitch'
 import Tabs from 'primevue/tabs'
 import TabList from 'primevue/tablist'
 import Tab from 'primevue/tab'
@@ -170,6 +171,11 @@ function eraseMonth(month: AdminMonth) {
   })
 }
 
+async function toggleLegacyImport(house: AdminHouse, on: boolean) {
+  const message = on ? `${house.name} pode importar a planilha antiga` : `${house.name} volta a importar só pelo modelo`
+  replaceHouse(await run(() => adminApi.setFeatures(house.id, { legacySpreadsheetImport: on }), message))
+}
+
 function removeMember(house: AdminHouse, userId: string, name: string) {
   confirm.require({
     header: `Tirar ${name} de ${house.name}`,
@@ -275,6 +281,17 @@ function removeMember(house: AdminHouse, userId: string, name: string) {
             </Column>
             <Column header="Último mês">
               <template #body="{ data }">{{ data.latestMonth ? formatMonth(data.latestMonth) : '—' }}</template>
+            </Column>
+            <Column header="Planilha antiga">
+              <template #body="{ data }">
+                <ToggleSwitch
+                  :model-value="data.legacySpreadsheetImport"
+                  :disabled="busy"
+                  :aria-label="`Importador da planilha antiga (VaiDaNada) em ${data.name}`"
+                  v-tooltip.top="'Importador da planilha no formato antigo da VaiDaNada'"
+                  @update:model-value="(on: boolean) => toggleLegacyImport(data, on)"
+                />
+              </template>
             </Column>
             <Column header-style="width: 18rem">
               <template #body="{ data }">

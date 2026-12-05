@@ -33,6 +33,8 @@ export interface AdminHouse {
   residents: number
   months: number
   latestMonth: string | null
+  /** the old VaiDaNada spreadsheet importer is on for this house */
+  legacySpreadsheetImport: boolean
 }
 
 export interface AdminMonth {
@@ -87,6 +89,9 @@ export const adminApi = {
   },
   async addMember(houseId: string, email: string, role: HouseRole) {
     return (await http.post<AdminHouse>(`/api/admin/houses/${houseId}/members`, { email, role })).data
+  },
+  async setFeatures(houseId: string, features: { legacySpreadsheetImport: boolean }) {
+    return (await http.put<AdminHouse>(`/api/admin/houses/${houseId}/features`, features)).data
   },
   async removeMember(houseId: string, userId: string) {
     return (await http.delete<AdminHouse>(`/api/admin/houses/${houseId}/members/${userId}`)).data

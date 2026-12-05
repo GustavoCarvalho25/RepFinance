@@ -51,3 +51,49 @@ export const exportApi = {
     URL.revokeObjectURL(url)
   },
 }
+
+export interface TemplateMonth {
+  month: string
+  residents: number
+  expenses: number
+  charged: number
+  paid: number
+  alreadyExists: boolean
+  willBeOpen: boolean
+}
+
+export interface TemplatePreview {
+  months: TemplateMonth[]
+  residents: { name: string; alreadyExists: boolean }[]
+  rooms: number
+  warnings: string[]
+}
+
+export interface TemplateImportResult {
+  importedMonths: number
+  skippedMonths: string[]
+  createdResidents: string[]
+  rooms: number
+  warnings: string[]
+}
+
+/** The RepFin import template: any house fills it in to bring its history. */
+export const templateImportApi = {
+  async download() {
+    const response = await http.get<Blob>('/api/imports/template', { responseType: 'blob' })
+    const url = URL.createObjectURL(response.data)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'repfin-modelo-de-importacao.xlsx'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  },
+  async preview(file: File) {
+    return (await http.post<TemplatePreview>('/api/imports/template/preview', fileForm(file))).data
+  },
+  async import(file: File) {
+    return (await http.post<TemplateImportResult>('/api/imports/template', fileForm(file))).data
+  },
+}

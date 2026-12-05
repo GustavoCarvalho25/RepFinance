@@ -18,7 +18,7 @@ public sealed record AdminMemberDto(Guid UserId, string Name, string Email, stri
 /// <param name="Months">Billing periods of the house; <paramref name="LatestMonth"/> is the most recent one.</param>
 public sealed record AdminHouseDto(
     Guid Id, string Name, string Slug, DateTimeOffset CreatedAt, IReadOnlyList<AdminMemberDto> Members,
-    int Residents, int Months, string? LatestMonth);
+    int Residents, int Months, string? LatestMonth, bool LegacySpreadsheetImport = false);
 
 /// <param name="DeletedAt">Set when a treasurer deleted the month (hidden from the house).</param>
 public sealed record AdminMonthDto(Guid Id, string ReferenceMonth, string Status, int ResidentCount, decimal TotalExpenses, DateTimeOffset? DeletedAt, string? DeletedBy);
@@ -28,6 +28,8 @@ public sealed record AdminOverviewDto(int Houses, int Users, int PendingUsers, i
 public sealed record SetPlatformAdminRequest(bool IsPlatformAdmin);
 
 public sealed record AddMemberRequest(string Email, HouseRole Role);
+
+public sealed record HouseFeaturesRequest(bool LegacySpreadsheetImport);
 
 /// <summary>
 /// The platform admin's screen: every account and every house. Approving sign-ups, blocking people,
@@ -119,6 +121,15 @@ internal static class AdminEndpoints
             })
             .WithSummary("Erases a month for good (no way back)");
 
+        admin.MapPut("/houses/{houseId:guid}/features", async (Guid houseId, HouseFeaturesRequest request, RepFinanceDbContext db) =>
+            {
+                var house = await db.Houses.FirstOrDefaultAsync(h => h.Id == houseId) ?? throw new NotFoundException($"House {houseId} was not found.");
+                house.AllowLegacySpreadsheetImport(request.LegacySpreadsheetImport);
+                await db.SaveChangesAsync();
+                return TypedResults.Ok((await HousesAsync(db)).Single(h => h.Id == houseId));
+            })
+            .WithSummary("Turns house-specific features on or off (the old VaiDaNada spreadsheet importer)");
+
         admin.MapPost("/houses/{houseId:guid}/members", async (Guid houseId, AddMemberRequest request, RepFinanceDbContext db, UserManager<AppUser> users) =>
             {
                 var house = await db.Houses.FirstOrDefaultAsync(h => h.Id == houseId) ?? throw new NotFoundException($"House {houseId} was not found.");
@@ -208,7 +219,8 @@ internal static class AdminEndpoints
                     .ToList(),
                 residents.GetValueOrDefault(h.Id),
                 months.TryGetValue(h.Id, out var m) ? m.Count : 0,
-                months.TryGetValue(h.Id, out var latest) ? latest.Latest : null))
+                months.TryGetValue(h.Id, out var latest) ? latest.Latest : null,
+                h.LegacySpreadsheetImport))
             .ToList();
     }
 }
