@@ -43,7 +43,9 @@ export function applyBranding(primary?: string | null, sidebar?: string | null, 
   const [hue, saturation] = hexToHsl(primary ?? defaultColors.primary)
   const tint = (lightness: number, sat = Math.min(saturation, 0.38)) => hslToHex(hue, sat, lightness)
   const steps: Record<string, number> = { 50: 0.97, 100: 0.93, 200: 0.85, 300: 0.74, 400: 0.62, 500: 0.46, 600: 0.34, 700: 0.24, 800: 0.17, 900: 0.12, 950: 0.08 }
-  updateSurfacePalette({ dark: { 0: '#ffffff', ...Object.fromEntries(Object.entries(steps).map(([k, l]) => [k, tint(l)])) } })
+  const surface = { 0: '#ffffff', ...Object.fromEntries(Object.entries(steps).map(([k, l]) => [k, tint(l)])) }
+  // PrimeVue accepts { light, dark } here (only the dark surfaces change), though its type names a single palette
+  updateSurfacePalette({ dark: surface } as unknown as Parameters<typeof updateSurfacePalette>[0])
 
   root.setProperty('--paper', tint(0.08))
   root.setProperty('--surface', tint(0.12))
