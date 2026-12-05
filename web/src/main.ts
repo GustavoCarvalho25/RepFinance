@@ -18,7 +18,7 @@ createApp(App)
   .use(createPinia())
   .use(router)
   .use(PrimeVue, {
-    theme: { preset: DivoPreset, options: { darkModeSelector: false } },
+    theme: { preset: DivoPreset, options: { darkModeSelector: '.app-dark' } },
     locale: ptBR,
   })
   .use(ToastService)

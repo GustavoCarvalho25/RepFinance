@@ -1,5 +1,6 @@
 import type { ExpenseCategory } from '../types/api'
 import { ameixa } from '../theme'
+import { isDark } from './colorMode'
 
 /**
  * One fixed colour per category, so "Luz" is the same colour in every chart and every month.
@@ -31,9 +32,20 @@ export function primaryShade(shade: Shade): string {
   return value || ameixa[shade]
 }
 
-/** Category colour; the rent (the biggest slice) takes the house's dark main shade. */
+/** A CSS variable as the page paints it now (light or dark). */
+export function cssVar(name: string, fallback: string): string {
+  const value = typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return value || fallback
+}
+
+/** Axis text and grid lines that read in light and dark. */
+export function axisColors() {
+  return { text: cssVar('--ink-soft', '#5e5272'), grid: cssVar('--line', '#e6ddf3'), ink: cssVar('--ink', '#241634') }
+}
+
+/** Category colour; the rent (the biggest slice) takes the house's main shade: dark on light pages, light on dark ones. */
 export function colorOf(category: ExpenseCategory): string {
-  return category === 'Rent' ? primaryShade(800) : categoryColors[category]
+  return category === 'Rent' ? primaryShade(isDark.value ? 300 : 800) : categoryColors[category]
 }
 
 /** "#5b2e91" + 0.08 → "rgba(91, 46, 145, 0.08)" (also accepts colours that are not hex, unchanged). */

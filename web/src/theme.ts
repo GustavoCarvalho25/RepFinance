@@ -39,6 +39,15 @@ export const DivoPreset = definePreset(Aura, {
           focusColor: '{primary.800}',
         },
       },
+      // Dark: light buttons with dark text (the house's 300 shade); surfaces come from utils/branding.ts
+      dark: {
+        primary: {
+          color: '{primary.300}',
+          contrastColor: '{primary.950}',
+          hoverColor: '{primary.200}',
+          activeColor: '{primary.100}',
+        },
+      },
     },
   },
 })

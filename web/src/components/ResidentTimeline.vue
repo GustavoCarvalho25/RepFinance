@@ -349,7 +349,7 @@ watch([() => props.stays.length, showValues], scrollToEnd)
 }
 
 .paid {
-  background: var(--brand);
+  background: var(--brand-strong);
 }
 
 .short {

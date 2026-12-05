@@ -331,7 +331,7 @@ h3 {
 }
 
 .suggest:hover {
-  background: #ebdff4;
+  background: var(--brand-soft);
 }
 
 .to-create {
