@@ -1,0 +1,26 @@
+name: Generate migration (temporary)
+
+on:
+  push:
+    branches: ['tooling/**']
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Add migration
+        run: |
+          dotnet tool install --global dotnet-ef --version "10.*"
+          dotnet restore RepFinance.slnx
+          dotnet build src/RepFinance.Api --no-restore
+          dotnet ef migrations add "$(cat .migration-name)" --project src/RepFinance.Infrastructure --startup-project src/RepFinance.Api --output-dir Persistence/Migrations
+      - name: Print files
+        run: |
+          cd src/RepFinance.Infrastructure/Persistence/Migrations
+          git add -A . && git diff --cached --name-only
+          tar czf - $(git diff --cached --name-only --relative) | base64 -w0 > /tmp/m.b64
+          echo "BEGIN_MIGRATION"; cat /tmp/m.b64; echo; echo "END_MIGRATION"
