@@ -1,0 +1,45 @@
+<!-- @dsCard height=288 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,650;12..96,700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; }
+  .cover { position: relative; width: 960px; height: 288px; background: var(--papel); overflow: hidden; }
+  .cover svg { position: absolute; inset: 0; }
+  .ink { fill: var(--tinta); }
+  .brand { fill: var(--ameixa); }
+  .accent { fill: var(--ambar); }
+  .tint { fill: var(--ameixa-claro); }
+  .ring-front { fill: none; stroke: var(--lilas); }
+  .ring-back { fill: none; stroke: var(--ambar); }
+  .ring-front-light { fill: none; stroke: var(--ameixa); }
+  .panel { rx: var(--raio-painel); }
+  .text { position: absolute; left: 48px; bottom: 40px; max-width: 440px; }
+  .name { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 700; font-size: 120px; line-height: .92; color: var(--tinta); letter-spacing: -0.02em; }
+  .tagline { margin-top: 12px; font-family: "Figtree", system-ui, sans-serif; font-size: 14px; color: var(--tinta-suave); }
+</style>
+<div class="cover">
+  <!--
+    blocks: tinta 232×320 slab, ameixa 152×192, ambar 152×120, ameixa-claro 96×320 — corners raio-painel
+    arrangement: one wide dark slab with satellites, 8px gaps (espaco-2), bleeding off top and bottom
+    pattern: two overlapping rings — the logo's "o", two people sharing one house
+    steps and radii: espaco-2 gaps, espaco-6 margins; raio-painel blocks, rings from raio-pilula
+  -->
+  <svg viewBox="0 0 960 288" width="960" height="288" aria-hidden="true">
+    <rect class="ink panel" x="488" y="-16" width="232" height="320"/>
+    <rect class="brand panel" x="728" y="-16" width="152" height="192"/>
+    <rect class="accent panel" x="728" y="184" width="152" height="120"/>
+    <rect class="tint panel" x="888" y="-16" width="96" height="320"/>
+    <circle class="ring-back" cx="632" cy="144" r="56" stroke-width="26"/>
+    <circle class="ring-front" cx="588" cy="144" r="56" stroke-width="28"/>
+    <circle class="ring-back" cx="818" cy="80" r="26" stroke-width="12"/>
+    <circle class="ring-front" cx="798" cy="80" r="26" stroke-width="13"/>
+    <circle class="ring-back" cx="940" cy="92" r="14" stroke-width="7"/>
+    <circle class="ring-front-light" cx="929" cy="92" r="14" stroke-width="7.5"/>
+    <circle class="ring-back" cx="940" cy="196" r="14" stroke-width="7"/>
+    <circle class="ring-front-light" cx="929" cy="196" r="14" stroke-width="7.5"/>
+  </svg>
+  <div class="text">
+    <div class="name">Divo</div>
+    <div class="tagline">As contas da sua casa, fechadas com praticidade e zelo.</div>
+  </div>
+</div>

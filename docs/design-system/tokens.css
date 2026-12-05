@@ -1,0 +1,25 @@
+/* Divo — generated from tokens.json (same variables the design system page compiles). */
+:root {
+  --ameixa: #5B2E91;
+  --ameixa-escuro: #4A2478;
+  --ameixa-claro: #F3EDFC;
+  --lilas: #CDB8F5;
+  --ambar: #FFB547;
+  --tinta: #241634;
+  --tinta-suave: #5E5272;
+  --papel: #FAF7FD;
+  --superficie: #FFFFFF;
+  --linha: #E6DDF3;
+  --pago: #2B8A5E;
+  --devendo: #D9480F;
+  --recebe: #1971C2;
+  --espaco-1: 4px;
+  --espaco-2: 8px;
+  --espaco-4: 16px;
+  --espaco-6: 24px;
+  --raio-controle: 8px;
+  --raio-painel: 14px;
+  --raio-pilula: 999px;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: "Figtree", system-ui, sans-serif;
+}

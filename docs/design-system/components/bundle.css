@@ -1,0 +1,79 @@
+/* Divo components. They read the house hooks below, so a house's theme repaints them
+   (white-label); with no house theme they take Divo's Ameixa. Status colours never change. */
+:root {
+  --dv-brand: var(--ameixa);
+  --dv-brand-hover: var(--ameixa-escuro);
+  --dv-brand-soft: var(--ameixa-claro);
+  --dv-menu: var(--tinta);
+  --dv-accent: var(--ambar);
+}
+
+.dv { font-family: var(--font-sans); color: var(--tinta); font-size: 15px; line-height: 22px; }
+
+/* Button */
+.dv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--raio-controle); border: 1px solid transparent; font: 600 14px/20px var(--font-sans); cursor: pointer; transition: background-color .15s; }
+.dv-btn:focus-visible { outline: 2px solid var(--dv-brand); outline-offset: 2px; }
+.dv-btn--primary { background: var(--dv-brand); color: #fff; }
+.dv-btn--primary:hover { background: var(--dv-brand-hover); }
+.dv-btn--secondary { background: var(--superficie); color: var(--dv-brand); border-color: var(--linha); }
+.dv-btn--secondary:hover { background: var(--dv-brand-soft); }
+.dv-btn--text { background: transparent; color: var(--dv-brand); padding: 0 8px; }
+.dv-btn--text:hover { background: var(--dv-brand-soft); }
+.dv-btn--danger { background: transparent; color: var(--devendo); padding: 0 8px; }
+.dv-btn--small { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.dv-btn[disabled] { opacity: .55; cursor: not-allowed; }
+
+/* Field */
+.dv-field { display: flex; flex-direction: column; gap: 4px; }
+.dv-field__label { font: 600 14px/20px var(--font-sans); color: var(--tinta); }
+.dv-field__hint { font-size: 13px; line-height: 18px; color: var(--tinta-suave); }
+.dv-field__error { font-size: 13px; line-height: 18px; color: var(--devendo); }
+.dv-input { height: 40px; padding: 0 12px; border-radius: var(--raio-controle); border: 1px solid var(--linha); background: var(--superficie); font: 400 15px var(--font-sans); color: var(--tinta); }
+.dv-input:focus { outline: none; border-color: var(--dv-brand); box-shadow: 0 0 0 3px var(--dv-brand-soft); }
+.dv-input[aria-invalid="true"] { border-color: var(--devendo); }
+
+/* Status tag */
+.dv-tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--raio-pilula); font: 600 12px/18px var(--font-sans); }
+.dv-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dv-tag--paid { background: #e6f4ec; color: #1f6b47; }
+.dv-tag--owing { background: #fdece4; color: #b23c0c; }
+.dv-tag--refund { background: #e7f0fa; color: #155ea3; }
+.dv-tag--neutral { background: var(--dv-brand-soft); color: var(--dv-brand); }
+
+/* Panel */
+.dv-panel { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio-painel); padding: 24px; }
+.dv-panel__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.dv-panel__title { margin: 0; font: 650 20px/26px var(--font-display); }
+.dv-panel__desc { margin: 4px 0 0; font-size: 13px; line-height: 18px; color: var(--tinta-suave); }
+.dv-panel__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Money and metric */
+.dv-money { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+.dv-money--paid { color: var(--pago); }
+.dv-money--owing { color: var(--devendo); }
+.dv-money--refund { color: var(--recebe); }
+.dv-metric { background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio-painel); padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+.dv-metric__label { font-size: 13px; line-height: 18px; color: var(--tinta-suave); }
+.dv-metric__value { font: 700 28px/32px var(--font-display); font-variant-numeric: tabular-nums; }
+
+/* House menu */
+.dv-menu { width: 232px; background: var(--dv-menu); color: #fff; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; border-radius: var(--raio-painel); box-sizing: border-box; }
+.dv-menu__house { display: flex; align-items: center; gap: 10px; padding: 0 8px; margin-bottom: 20px; font: 700 18px/24px var(--font-display); }
+.dv-menu__mark { width: 32px; height: 32px; border-radius: 50%; background: var(--dv-brand); display: grid; place-items: center; font-size: 15px; }
+.dv-menu__item { display: block; padding: 10px 12px; border-radius: var(--raio-controle); color: rgb(255 255 255 / .74); font-weight: 500; text-decoration: none; }
+.dv-menu__item:hover { background: rgb(255 255 255 / .08); color: #fff; }
+.dv-menu__item[aria-current="page"] { background: rgb(255 255 255 / .1); color: #fff; box-shadow: inset 3px 0 0 var(--dv-accent); }
+.dv-menu__foot { margin-top: 24px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; color: rgb(255 255 255 / .6); }
+.dv-menu__foot svg { height: 14px; width: auto; }
+
+/* Logo */
+.dv-logo { display: block; height: 100%; width: auto; }
+.dv-logo .l { stroke: var(--tinta); } .dv-logo .d { fill: var(--tinta); }
+.dv-logo .f { stroke: var(--ameixa); } .dv-logo .b { stroke: var(--ambar); }
+.dv-logo--dark .l { stroke: var(--papel); } .dv-logo--dark .d { fill: var(--papel); } .dv-logo--dark .f { stroke: var(--lilas); }
+.dv-logo--mono .f { stroke: currentColor; } .dv-logo--mono .b { stroke: currentColor; opacity: .5; }
+
+/* Check: the "all settled" sign */
+.dv-check { display: inline-grid; place-items: center; border-radius: 50%; background: var(--dv-brand-soft); color: var(--dv-brand); }
+.dv-check svg { width: 55%; height: 55%; }
+.dv-check--done { background: var(--dv-brand); color: var(--dv-accent); }
