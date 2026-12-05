@@ -4,7 +4,8 @@
   --dv-brand: var(--ameixa);
   --dv-brand-hover: var(--ameixa-escuro);
   --dv-brand-soft: var(--ameixa-claro);
-  --dv-menu: var(--tinta);
+  --dv-on-brand: var(--sobre-ameixa);
+  --dv-menu: var(--menu);
   --dv-accent: var(--ambar);
 }
 
@@ -13,7 +14,7 @@
 /* Button */
 .dv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--raio-controle); border: 1px solid transparent; font: 600 14px/20px var(--font-sans); cursor: pointer; transition: background-color .15s; }
 .dv-btn:focus-visible { outline: 2px solid var(--dv-brand); outline-offset: 2px; }
-.dv-btn--primary { background: var(--dv-brand); color: #fff; }
+.dv-btn--primary { background: var(--dv-brand); color: var(--dv-on-brand); }
 .dv-btn--primary:hover { background: var(--dv-brand-hover); }
 .dv-btn--secondary { background: var(--superficie); color: var(--dv-brand); border-color: var(--linha); }
 .dv-btn--secondary:hover { background: var(--dv-brand-soft); }
@@ -77,3 +78,9 @@
 .dv-check { display: inline-grid; place-items: center; border-radius: 50%; background: var(--dv-brand-soft); color: var(--dv-brand); }
 .dv-check svg { width: 55%; height: 55%; }
 .dv-check--done { background: var(--dv-brand); color: var(--dv-accent); }
+
+/* Dark theme: status tags on dark grounds (the tokens already switch the rest) */
+[data-theme="dark"] .dv-tag--paid { background: rgb(92 201 148 / .14); color: var(--pago); }
+[data-theme="dark"] .dv-tag--owing { background: rgb(255 138 91 / .14); color: var(--devendo); }
+[data-theme="dark"] .dv-tag--refund { background: rgb(108 178 245 / .14); color: var(--recebe); }
+[data-theme="dark"] .dv-check--done { color: var(--menu); }
