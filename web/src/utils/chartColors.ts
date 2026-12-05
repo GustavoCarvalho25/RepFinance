@@ -1,5 +1,5 @@
 import type { ExpenseCategory } from '../types/api'
-import { jabuticaba } from '../theme'
+import { ameixa } from '../theme'
 
 /**
  * One fixed colour per category, so "Luz" is the same colour in every chart and every month.
@@ -28,7 +28,7 @@ type Shade = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950
  */
 export function primaryShade(shade: Shade): string {
   const value = typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(`--p-primary-${shade}`).trim()
-  return value || jabuticaba[shade]
+  return value || ameixa[shade]
 }
 
 /** Category colour; the rent (the biggest slice) takes the house's dark main shade. */
@@ -36,7 +36,7 @@ export function colorOf(category: ExpenseCategory): string {
   return category === 'Rent' ? primaryShade(800) : categoryColors[category]
 }
 
-/** "#5b2a86" + 0.08 → "rgba(91, 42, 134, 0.08)" (also accepts colours that are not hex, unchanged). */
+/** "#5b2e91" + 0.08 → "rgba(91, 46, 145, 0.08)" (also accepts colours that are not hex, unchanged). */
 export function withAlpha(color: string, alpha: number): string {
   const hex = color.replace('#', '')
   if (!/^[0-9a-f]{6}$/i.test(hex)) return color

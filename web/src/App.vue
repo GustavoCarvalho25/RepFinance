@@ -6,6 +6,7 @@ import ConfirmDialog from 'primevue/confirmdialog'
 import Select from 'primevue/select'
 import { useSession } from './stores/session'
 import { applyBranding } from './utils/branding'
+import DivoLogo from './components/brand/DivoLogo.vue'
 
 // Named routes: the house in the URL (/c/{houseId}/...) is kept by the router
 const treasurerLinks = [
@@ -89,7 +90,7 @@ function onKeydown(event: KeyboardEvent) {
 
     <aside id="sidebar" class="sidebar">
       <RouterLink :to="{ name: links[0]!.name }" class="brand" @click="menuOpen = false">
-        <span class="brand-mark" aria-hidden="true">{{ session.house?.name.charAt(0).toUpperCase() ?? 'R' }}</span>
+        <span class="brand-mark" aria-hidden="true">{{ session.house?.name.charAt(0).toUpperCase() ?? 'D' }}</span>
         <span class="nav-label">{{ session.house?.name ?? 'Divo' }}</span>
       </RouterLink>
 
@@ -147,6 +148,11 @@ function onKeydown(event: KeyboardEvent) {
         <i :class="collapsed ? 'pi pi-angle-double-right' : 'pi pi-angle-double-left'" aria-hidden="true" />
         <span class="nav-label">Recolher menu</span>
       </button>
+
+      <p class="made-with" title="Feito com Divo">
+        <DivoLogo variant="mono" />
+        <span class="nav-label">feito com Divo</span>
+      </p>
     </aside>
 
     <div class="backdrop" aria-hidden="true" @click="menuOpen = false" />

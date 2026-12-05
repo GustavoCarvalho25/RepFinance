@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AuthShell from '../components/brand/AuthShell.vue'
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import Button from 'primevue/button'
@@ -27,12 +28,8 @@ async function send() {
 </script>
 
 <template>
-  <main class="auth-page">
+  <AuthShell>
     <section class="auth-card">
-      <div class="auth-brand">
-        <span class="brand-mark" aria-hidden="true">R</span>
-        <span>Divo</span>
-      </div>
 
       <template v-if="sent">
         <h1>Confira seu e-mail</h1>
@@ -57,5 +54,5 @@ async function send() {
 
       <p class="auth-switch"><RouterLink :to="{ name: 'login' }">Voltar para entrar</RouterLink></p>
     </section>
-  </main>
+  </AuthShell>
 </template>

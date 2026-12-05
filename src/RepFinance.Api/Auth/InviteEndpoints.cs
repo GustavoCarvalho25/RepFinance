@@ -13,7 +13,8 @@ namespace RepFinance.Api.Auth;
 public sealed record InviteLinkDto(string Token, DateTimeOffset ExpiresAt);
 
 /// <param name="ResidentName">Null for a general house invite.</param>
-public sealed record InviteInfoDto(string HouseName, string? ResidentName, bool Usable);
+/// <param name="PrimaryColor">The house's colours, so the invite page opens in them (null = Divo's).</param>
+public sealed record InviteInfoDto(string HouseName, string? ResidentName, bool Usable, string? PrimaryColor = null, string? SidebarColor = null);
 
 /// <param name="Name">Only for a new account; an existing account just signs in with its password.</param>
 public sealed record AcceptInviteRequest(string Email, string Password, string? Name);
@@ -74,7 +75,7 @@ internal static class InviteEndpoints
                     ? (await db.Residents.AsNoTracking().FirstAsync(r => r.Id == residentId)).Name
                     : null;
 
-                return TypedResults.Ok(new InviteInfoDto(house.Name, residentName, invite.IsUsable(clock.GetUtcNow())));
+                return TypedResults.Ok(new InviteInfoDto(house.Name, residentName, invite.IsUsable(clock.GetUtcNow()), house.PrimaryColor, house.SidebarColor));
             })
             .WithSummary("Who the invite is for (shown before accepting)");
 

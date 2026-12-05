@@ -307,8 +307,8 @@ async function saveColors() {
 }
 
 .preset.is-selected {
-  border-color: var(--jabuticaba);
-  box-shadow: 0 0 0 1px var(--jabuticaba);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand);
 }
 
 .preset-swatch {

@@ -1,14 +1,17 @@
 import { palette, updatePrimaryPalette } from '@primeuix/themes'
-import { jabuticaba } from '../theme'
+import { ameixa } from '../theme'
 
-/** Divo's default colours (the jabuticaba purple and the ink of the side menu). */
-export const defaultColors = { primary: jabuticaba[600], sidebar: '#1e2340' }
+/** Divo's default colours: the Ameixa theme ("ameixa" and "tinta" in the design system). */
+export const defaultColors = { primary: ameixa[600], sidebar: '#241634' }
 
-/** Ready-made pairs (main colour + menu) that read well with white text. */
+/** Divo's accent ("ambar"): the active menu item when the house keeps Divo's colours. */
+export const divoAccent = '#ffb547'
+
+/** Ready-made themes (main colour + menu) that read well with white text; the design system lists them. */
 export const colorPresets = [
-  { name: 'Jabuticaba', primary: defaultColors.primary, sidebar: defaultColors.sidebar },
-  { name: 'Mata', primary: '#1e7a4f', sidebar: '#10261c' },
-  { name: 'Oceano', primary: '#1c6db0', sidebar: '#0f2236' },
+  { name: 'Ameixa', primary: defaultColors.primary, sidebar: defaultColors.sidebar },
+  { name: 'Royal', primary: '#2340b8', sidebar: '#121b45' },
+  { name: 'Bebê', primary: '#233a8f', sidebar: '#2f4f86' },
   { name: 'Terracota', primary: '#b4462b', sidebar: '#2a1712' },
   { name: 'Vinho', primary: '#8c1d40', sidebar: '#240c15' },
   { name: 'Grafite', primary: '#3f4a5a', sidebar: '#161a20' },
@@ -19,13 +22,13 @@ export const colorPresets = [
  * colour (buttons, highlights, focus); our own CSS reads the variables set here.
  */
 export function applyBranding(primary?: string | null, sidebar?: string | null) {
-  const scale: Record<string, string> = primary ? { ...(palette(primary) as Record<string, string>), 600: primary } : { ...jabuticaba }
+  const scale: Record<string, string> = primary ? { ...(palette(primary) as Record<string, string>), 600: primary } : { ...ameixa }
   updatePrimaryPalette(scale)
 
   const root = document.documentElement.style
-  root.setProperty('--jabuticaba', scale[600] ?? defaultColors.primary)
-  root.setProperty('--jabuticaba-soft', scale[50] ?? jabuticaba[50])
-  root.setProperty('--nav-accent', scale[300] ?? jabuticaba[300])
+  root.setProperty('--brand', scale[600] ?? defaultColors.primary)
+  root.setProperty('--brand-soft', scale[50] ?? ameixa[50])
+  root.setProperty('--nav-accent', primary ? (scale[300] ?? ameixa[300]) : divoAccent)
   root.setProperty('--sidebar', sidebar ?? defaultColors.sidebar)
 }
 

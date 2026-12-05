@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AuthShell from '../components/brand/AuthShell.vue'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
@@ -37,13 +38,9 @@ async function logout() {
 </script>
 
 <template>
-  <main class="auth-page">
+  <AuthShell>
     <section class="auth-card wide">
       <div class="houses-top">
-        <div class="auth-brand">
-          <span class="brand-mark" aria-hidden="true">R</span>
-          <span>Divo</span>
-        </div>
         <span class="top-actions">
           <Button v-if="session.me?.isPlatformAdmin" label="Admin" icon="pi pi-shield" text size="small" @click="router.push({ name: 'admin' })" />
           <Button :label="`Sair (${session.me?.name ?? ''})`" text size="small" @click="logout" />
@@ -87,13 +84,13 @@ async function logout() {
         </ul>
       </template>
     </section>
-  </main>
+  </AuthShell>
 </template>
 
 <style scoped>
 .houses-top {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
 }
 
@@ -121,8 +118,8 @@ async function logout() {
 }
 
 .house-item:hover {
-  border-color: var(--jabuticaba);
-  background: var(--jabuticaba-soft);
+  border-color: var(--brand);
+  background: var(--brand-soft);
 }
 
 .house-initial {
@@ -131,7 +128,7 @@ async function logout() {
   width: 2.2rem;
   height: 2.2rem;
   border-radius: 50% 50% 50% 8px;
-  background: var(--jabuticaba);
+  background: var(--brand);
   color: #fff;
   font-family: var(--font-display);
   font-weight: 700;

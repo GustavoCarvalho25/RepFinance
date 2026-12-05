@@ -267,7 +267,7 @@ const statusLabels: Record<PurchaseStatus, { label: string; severity: 'success' 
   align-items: center;
   gap: 1.5rem;
   margin-bottom: 1.25rem;
-  border-color: var(--jabuticaba);
+  border-color: var(--brand);
 }
 
 .pay-qr {

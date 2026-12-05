@@ -349,7 +349,7 @@ watch([() => props.stays.length, showValues], scrollToEnd)
 }
 
 .paid {
-  background: var(--jabuticaba);
+  background: var(--brand);
 }
 
 .short {
@@ -357,7 +357,7 @@ watch([() => props.stays.length, showValues], scrollToEnd)
 }
 
 .waiting {
-  background: repeating-linear-gradient(135deg, #b994d6 0 4px, #d8c4e8 4px 8px);
+  background: repeating-linear-gradient(135deg, var(--nav-accent, #b897e2) 0 4px, var(--brand-soft, #f3edfc) 4px 8px);
   color: var(--ink);
 }
 
