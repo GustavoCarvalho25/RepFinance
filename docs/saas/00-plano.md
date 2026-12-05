@@ -90,14 +90,11 @@ Hoje as categorias são um `enum` fixo. Elas passam a ser uma tabela por casa, c
 - Planos e preço, por casa ou por número de moradores.
 - Se a importação da planilha antiga e o extrato do Itaú entram para todas as casas ou ficam como "importadores" opcionais.
 
-## Pendências para o deploy (não esquecer)
+## Deploy
 
-- **E-mail de verdade (esqueci a senha).** O código já envia por SMTP; falta só configurar.
-  1. Criar conta num serviço de envio. Brevo (300 e-mails por dia grátis) ou Resend (3.000 por mês grátis).
-  2. Verificar o domínio, colocando os registros SPF e DKIM no DNS.
-  3. Preencher `Email__Host`, `Email__Port`, `Email__User`, `Email__Password` e `Email__From` no servidor.
-  4. Preencher `App__PublicUrl` com o endereço do front, para os links.
+O passo a passo está em `docs/deploy.md`: Render (grátis) para o app, Neon (grátis) para o banco e Brevo (grátis) para o e-mail.
 
-  Até lá, o admin manda o link de nova senha pelo WhatsApp (Admin → Contas → Link de nova senha), e em desenvolvimento o e-mail aparece no log da API.
-- **Chaves do Data Protection.** Cookies de login e links de senha dependem delas. Em produção, guardar fora do container (por exemplo, no banco); senão, cada deploy desloga todo mundo.
-- **Cookie entre domínios.** Se o front e a API ficarem em domínios diferentes, usar `Auth__CrossSiteCookie=true` e `Cors__AllowedOrigins`.
+- **E-mail:** o código envia por SMTP. Falta criar a conta na Brevo e preencher as variáveis `Email__*` e `App__PublicUrl` no Render.
+- **Chaves do Data Protection:** ficam no banco (tabela `DataProtectionKeys`). Um deploy não desloga ninguém.
+- **Cookie entre domínios:** não é necessário, porque a API serve as telas no mesmo endereço.
+- **Migrações:** são aplicadas no start (`Database__MigrateOnStartup=true`), porque o plano grátis não tem etapa de deploy.

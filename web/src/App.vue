@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import Toast from 'primevue/toast'
 import ConfirmDialog from 'primevue/confirmdialog'
@@ -27,6 +27,18 @@ const session = useSession()
 const links = computed(() => (session.house?.role === 'Resident' || session.house?.role === 'Guest' ? residentLinks : treasurerLinks))
 const router = useRouter()
 const route = useRoute() // before anything below reads it (the colour watcher runs immediately)
+
+// The free host sleeps after a while without visits: if the first answer is slow, say what is happening
+const waking = ref(false)
+onMounted(() => {
+  const slow = setTimeout(() => (waking.value = true), 2500)
+  fetch('/health')
+    .catch(() => undefined)
+    .finally(() => {
+      clearTimeout(slow)
+      waking.value = false
+    })
+})
 
 /** Switching house keeps the same screen (fechamento of one house → fechamento of the other). */
 function switchHouse(houseId: string) {
@@ -166,6 +178,7 @@ function onKeydown(event: KeyboardEvent) {
     </main>
   </div>
 
+  <p v-if="waking" class="waking" role="status">Acordando o Divo… o primeiro acesso depois de um tempo parado leva até um minuto.</p>
   <Toast position="bottom-right" :breakpoints="{ '640px': { width: 'calc(100vw - 1.5rem)', right: '0.75rem', left: '0.75rem' } }" />
   <ConfirmDialog :breakpoints="{ '640px': 'calc(100vw - 1.5rem)' }" />
 </template>

@@ -912,3 +912,19 @@ a {
   font-size: 0.93rem;
   color: var(--ink-soft);
 }
+
+/* The free host waking up (App.vue) */
+.waking {
+  position: fixed;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.9rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+}
