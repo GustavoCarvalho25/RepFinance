@@ -36,6 +36,9 @@ public abstract class ApiTestBase(ApiFactory factory) : IAsyncLifetime
         await PostAsync<object>("/api/auth/register", new { name = "Admin", email = AdminEmail, password = Password });
         (await Client.PostAsJsonAsync("/api/auth/login", new { email = AdminEmail, password = Password }, Json)).EnsureSuccessStatusCode();
         _houseRoute.HouseId = (await PostAsync<HouseRef>("/api/houses", new { name = "Casa de teste" })).Id;
+
+        // The test house also imports the old VaiDaNada spreadsheet (the importer tests use it)
+        (await Client.PutAsJsonAsync($"/api/admin/houses/{HouseId}/features", new { legacySpreadsheetImport = true }, Json)).EnsureSuccessStatusCode();
     }
 
     /// <summary>Another browser: its own cookies, optionally pointing at another house.</summary>

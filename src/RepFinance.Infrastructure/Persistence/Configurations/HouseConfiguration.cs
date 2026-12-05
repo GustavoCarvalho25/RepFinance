@@ -19,6 +19,7 @@ internal sealed class HouseConfiguration : IEntityTypeConfiguration<House>
         builder.Property(h => h.PrimaryColor).HasMaxLength(7);
         builder.Property(h => h.SidebarColor).HasMaxLength(7);
         builder.Property(h => h.PixKey).HasMaxLength(77);
+        builder.Property(h => h.LegacySpreadsheetImport).HasDefaultValue(false);
         builder.Property(h => h.PixReceiverName).HasMaxLength(100);
         builder.Property(h => h.PixCity).HasMaxLength(60);
 

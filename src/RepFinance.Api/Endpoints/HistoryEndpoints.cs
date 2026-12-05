@@ -53,7 +53,17 @@ internal static class HistoryEndpoints
             })
             .WithSummary("Imports the months of a filled template that do not exist yet");
 
-        var imports = app.MapGroup("/imports/spreadsheet").WithTags("Import").DisableAntiforgery();
+        // The old VaiDaNada spreadsheet: only for the house the platform admin turned it on for
+        var imports = app.MapGroup("/imports/spreadsheet").WithTags("Import").DisableAntiforgery()
+            .AddEndpointFilter(async (context, next) =>
+            {
+                var services = context.HttpContext.RequestServices;
+                var houseId = services.GetRequiredService<RepFinance.Application.Common.ICurrentHouse>().HouseId;
+                var house = houseId is { } id ? await services.GetRequiredService<RepFinance.Domain.Repositories.IHouseRepository>().GetByIdAsync(id) : null;
+                return house is { LegacySpreadsheetImport: true }
+                    ? await next(context)
+                    : Results.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "Esta casa importa pelo modelo do RepFin.");
+            });
 
         imports.MapPost("/preview", async (IFormFile file, HistoryImportService service, CancellationToken ct) =>
             {
