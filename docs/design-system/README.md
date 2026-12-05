@@ -40,7 +40,18 @@ O financeiro escolhe um tema em Configurações → Casa, ou define cores própr
 
 A Bebê usa azul bebê (`#A9CFFF`) nas superfícies e marinho nos botões, porque texto branco sobre azul bebê não é legível.
 
-## Logo
+## Claro e escuro
+
+Cada pessoa escolhe a aparência: Sistema (o padrão, segue o celular ou o computador), Claro ou Escuro. Fica salvo no navegador, não na casa. O tema da casa vale nos dois modos, sem configuração.
+
+No escuro:
+
+- Fundos, superfícies e bordas são tons quase pretos da própria cor da casa, não cinza (`papel`, `superficie`, `linha`, `menu` no tema Escuro).
+- Botões usam um tom claro da cor da casa (no Ameixa, `#B897E2`), com texto escuro (`sobre-ameixa`).
+- Fundos sólidos com texto branco (o card do ciclo, a marca da casa) continuam na cor forte da casa.
+- `pago`, `devendo` e `recebe` ficam mais claros e mantêm o significado.
+- O logo usa a versão escura: letras claras, anel da frente em `lilas`.
+
 
 Dois anéis sobrepostos formam o "o" de divo: o da frente em `ameixa`, o de trás em `ambar`. São duas pessoas dividindo algo em comum, a casa. O anel da frente fica por cima e os dois ficam próximos, para o logotipo ser lido como "divo" e não "divoo".
 

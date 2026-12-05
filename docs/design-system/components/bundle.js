@@ -101,7 +101,7 @@
 
   function HouseTheme(props) {
     var t = THEMES[props.theme] || THEMES.ameixa;
-    var style = { '--dv-brand': t.primary, '--dv-brand-hover': t.hover, '--dv-brand-soft': t.soft, '--dv-menu': t.menu, '--dv-accent': t.accent };
+    var style = { '--dv-brand': t.primary, '--dv-brand-hover': t.hover, '--dv-brand-soft': t.soft, '--dv-menu': t.menu, '--dv-accent': t.accent, '--dv-on-brand': '#fff' };
     return h('div', { className: cx('dv', props.className), style: style }, props.children);
   }
 

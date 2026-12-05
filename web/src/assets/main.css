@@ -18,6 +18,9 @@
   --line: #e6ddf3;
   --brand: #5b2e91;
   --brand-soft: #f3edfc;
+  /* solid backgrounds with white text: the house's own colour, in light and dark */
+  --brand-strong: #5b2e91;
+  --owing-soft: #fff7f2;
 
   /* Status colours carry meaning everywhere: dots, tags, numbers */
   --paid: #2b8a5e;
@@ -35,6 +38,23 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* Dark mode (utils/colorMode.ts adds .app-dark; utils/branding.ts sets the dark tones of the house's hue) */
+.app-dark {
+  color-scheme: dark;
+}
+
+/* On dark pages Divo's logo takes its dark version */
+.app-dark .divo-logo .letters {
+  stroke: var(--divo-papel);
+}
+.app-dark .divo-logo .dot {
+  fill: var(--divo-papel);
+}
+.app-dark .divo-logo .front,
+.app-dark .divo-mark:not(.mono) .front {
+  stroke: var(--divo-lilas);
 }
 
 /* Divo's logo (components/brand/DivoLogo.vue): each place sets the height, the width follows */
@@ -153,7 +173,7 @@ a {
   width: 2rem;
   height: 2rem;
   border-radius: 50% 50% 50% 8px;
-  background: var(--brand);
+  background: var(--brand-strong);
   font-size: 1rem;
 }
 
@@ -438,7 +458,7 @@ a {
 }
 
 .row-pending > td {
-  background: #fff7f2 !important;
+  background: var(--owing-soft) !important;
 }
 
 /* ---------- small screens ---------- */
@@ -695,7 +715,7 @@ a {
   }
 
   .row-pending {
-    background: #fff7f2;
+    background: var(--owing-soft);
   }
 
   /* Grids that stay grids scroll sideways */

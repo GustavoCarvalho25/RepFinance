@@ -6,6 +6,8 @@ import ConfirmDialog from 'primevue/confirmdialog'
 import Select from 'primevue/select'
 import { useSession } from './stores/session'
 import { applyBranding } from './utils/branding'
+import { isDark } from './utils/colorMode'
+import ColorModeToggle from './components/ColorModeToggle.vue'
 import DivoLogo from './components/brand/DivoLogo.vue'
 
 // Named routes: the house in the URL (/c/{houseId}/...) is kept by the router
@@ -38,8 +40,8 @@ function switchHouse(houseId: string) {
 
 // Inside a house the screens take its colours; sign-in and the house list keep Divo's
 watch(
-  () => [route.meta.bare, session.house?.primaryColor, session.house?.sidebarColor] as const,
-  ([bare, primary, sidebar]) => (bare ? applyBranding() : applyBranding(primary, sidebar)),
+  () => [route.meta.bare, session.house?.primaryColor, session.house?.sidebarColor, isDark.value] as const,
+  ([bare, primary, sidebar, dark]) => (bare ? applyBranding(null, null, dark) : applyBranding(primary, sidebar, dark)),
   { immediate: true },
 )
 
@@ -123,6 +125,7 @@ function onKeydown(event: KeyboardEvent) {
       </nav>
 
       <div class="sidebar-foot">
+        <ColorModeToggle menu :collapsed="collapsed" />
         <RouterLink :to="{ name: 'houses' }" class="nav-link small" v-tooltip.right="collapsed ? 'Suas casas' : undefined" @click="menuOpen = false">
           <i class="pi pi-home" aria-hidden="true" />
           <span class="nav-label">Suas casas</span>
@@ -159,7 +162,7 @@ function onKeydown(event: KeyboardEvent) {
 
     <main class="content">
       <!-- A new house remounts the screen, so nothing from the previous house stays on it -->
-      <RouterView :key="String(route.params.houseId ?? '')" />
+      <RouterView :key="String(route.params.houseId ?? '') + (isDark ? ':dark' : '')" />
     </main>
   </div>
 

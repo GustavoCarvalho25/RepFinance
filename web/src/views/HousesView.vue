@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AuthShell from '../components/brand/AuthShell.vue'
+import ColorModeToggle from '../components/ColorModeToggle.vue'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
@@ -42,6 +43,7 @@ async function logout() {
     <section class="auth-card wide">
       <div class="houses-top">
         <span class="top-actions">
+          <ColorModeToggle />
           <Button v-if="session.me?.isPlatformAdmin" label="Admin" icon="pi pi-shield" text size="small" @click="router.push({ name: 'admin' })" />
           <Button :label="`Sair (${session.me?.name ?? ''})`" text size="small" @click="logout" />
         </span>
@@ -128,7 +130,7 @@ async function logout() {
   width: 2.2rem;
   height: 2.2rem;
   border-radius: 50% 50% 50% 8px;
-  background: var(--brand);
+  background: var(--brand-strong);
   color: #fff;
   font-family: var(--font-display);
   font-weight: 700;

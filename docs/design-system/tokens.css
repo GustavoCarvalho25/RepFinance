@@ -1,18 +1,39 @@
 /* Divo — generated from tokens.json (same variables the design system page compiles). */
-:root {
+:root, [data-theme="light"] {
   --ameixa: #5B2E91;
   --ameixa-escuro: #4A2478;
   --ameixa-claro: #F3EDFC;
+  --sobre-ameixa: #FFFFFF;
   --lilas: #CDB8F5;
   --ambar: #FFB547;
   --tinta: #241634;
   --tinta-suave: #5E5272;
+  --menu: #241634;
   --papel: #FAF7FD;
   --superficie: #FFFFFF;
   --linha: #E6DDF3;
   --pago: #2B8A5E;
   --devendo: #D9480F;
   --recebe: #1971C2;
+}
+[data-theme="dark"] {
+  --ameixa: #B897E2;
+  --ameixa-escuro: #D6C2EF;
+  --ameixa-claro: #311C4A;
+  --sobre-ameixa: #1C0D2E;
+  --lilas: #CDB8F5;
+  --ambar: #FFB547;
+  --tinta: #F2EEF6;
+  --tinta-suave: #BAA4D6;
+  --menu: #0E0913;
+  --papel: #140D1C;
+  --superficie: #1E132A;
+  --linha: #3B2654;
+  --pago: #5CC994;
+  --devendo: #FF8A5B;
+  --recebe: #6CB2F5;
+}
+:root {
   --espaco-1: 4px;
   --espaco-2: 8px;
   --espaco-4: 16px;

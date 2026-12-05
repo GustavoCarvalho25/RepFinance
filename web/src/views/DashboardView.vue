@@ -18,7 +18,7 @@ import { useMonths } from '../composables/useMonths'
 import { useTableFilters } from '../composables/useTableFilters'
 import type { BillingPeriod, Dashboard, ExpenseCategory, Settlement } from '../types/api'
 import { categoryLabels, formatCurrency, formatMonth, shortMonth } from '../utils/format'
-import { colorOf, primaryShade, withAlpha } from '../utils/chartColors'
+import { axisColors, colorOf, primaryShade, withAlpha } from '../utils/chartColors'
 import {
   amountOf,
   byYear,
@@ -183,7 +183,7 @@ const evolutionChart = computed(() => {
           type: 'line',
           label: 'Média do período',
           data: periodMonths.value.map(() => perMonth.value),
-          borderColor: '#241634',
+          borderColor: axisColors().ink,
           borderDash: [6, 4],
           borderWidth: 1.5,
           pointRadius: 0,
@@ -217,12 +217,12 @@ const evolutionOptions = computed(() => ({
   maintainAspectRatio: false,
   interaction: { mode: 'index', intersect: false },
   plugins: {
-    legend: { display: !category.value, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
+    legend: { display: !category.value, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true, color: axisColors().text } },
     tooltip: moneyTooltip,
   },
   scales: {
-    x: { stacked: !category.value, grid: { display: false } },
-    y: { stacked: !category.value, ticks: { callback: money }, grid: { color: '#eef0f6' } },
+    x: { stacked: !category.value, grid: { display: false }, ticks: { color: axisColors().text } },
+    y: { stacked: !category.value, ticks: { callback: money, color: axisColors().text }, grid: { color: axisColors().grid } },
   },
 }))
 
@@ -266,8 +266,8 @@ const yearChart = computed(() => {
 const lineOptions = (legend: boolean) => ({
   maintainAspectRatio: false,
   interaction: { mode: 'index', intersect: false },
-  plugins: { legend: { display: legend, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } }, tooltip: moneyTooltip },
-  scales: { x: { grid: { display: false } }, y: { ticks: { callback: money }, grid: { color: '#eef0f6' } } },
+  plugins: { legend: { display: legend, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true, color: axisColors().text } }, tooltip: moneyTooltip },
+  scales: { x: { grid: { display: false }, ticks: { color: axisColors().text } }, y: { ticks: { callback: money, color: axisColors().text }, grid: { color: axisColors().grid } } },
 })
 
 // ---------- expenses of the period ----------
