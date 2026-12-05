@@ -38,17 +38,21 @@ internal sealed class BillingPeriodRepository(RepFinanceDbContext context) : IBi
             return new HashSet<string>();
 
         // A line is "used" when it became an expense, proved that a bill was paid, or proved a resident's payment.
-        var asExpense = await context.Set<Expense>()
+        // Always through BillingPeriods, so only this house's months count (the house filter is on the aggregate).
+        var asExpense = await context.BillingPeriods
+            .SelectMany(b => b.Expenses)
             .Where(e => e.ExternalReference != null && references.Contains(e.ExternalReference))
             .Select(e => e.ExternalReference!)
             .ToListAsync(cancellationToken);
 
-        var asPaidBill = await context.Set<Expense>()
+        var asPaidBill = await context.BillingPeriods
+            .SelectMany(b => b.Expenses)
             .Where(e => e.PaymentReference != null && references.Contains(e.PaymentReference))
             .Select(e => e.PaymentReference!)
             .ToListAsync(cancellationToken);
 
-        var asPayment = await context.Set<Payment>()
+        var asPayment = await context.BillingPeriods
+            .SelectMany(b => b.Payments)
             .Where(p => p.ExternalReference != null && references.Contains(p.ExternalReference))
             .Select(p => p.ExternalReference!)
             .ToListAsync(cancellationToken);

@@ -18,7 +18,7 @@ import { useMonths } from '../composables/useMonths'
 import { useTableFilters } from '../composables/useTableFilters'
 import type { BillingPeriod, Dashboard, ExpenseCategory, Settlement } from '../types/api'
 import { categoryLabels, formatCurrency, formatMonth, shortMonth } from '../utils/format'
-import { categoryColors } from '../utils/chartColors'
+import { axisColors, colorOf, primaryShade, withAlpha } from '../utils/chartColors'
 import {
   amountOf,
   byYear,
@@ -175,7 +175,7 @@ const evolutionChart = computed(() => {
   const labels = periodMonths.value.map((m) => shortMonth(m.referenceMonth))
 
   if (category.value) {
-    const color = categoryColors[category.value]
+    const color = colorOf(category.value)
     return {
       labels,
       datasets: [
@@ -183,7 +183,7 @@ const evolutionChart = computed(() => {
           type: 'line',
           label: 'Média do período',
           data: periodMonths.value.map(() => perMonth.value),
-          borderColor: '#1e2340',
+          borderColor: axisColors().ink,
           borderDash: [6, 4],
           borderWidth: 1.5,
           pointRadius: 0,
@@ -206,7 +206,7 @@ const evolutionChart = computed(() => {
     datasets: present.map((c) => ({
       type: 'bar',
       label: categoryLabels[c],
-      backgroundColor: categoryColors[c],
+      backgroundColor: colorOf(c),
       data: periodMonths.value.map((m) => amountOf(m, c)),
       borderRadius: 2,
     })),
@@ -217,12 +217,12 @@ const evolutionOptions = computed(() => ({
   maintainAspectRatio: false,
   interaction: { mode: 'index', intersect: false },
   plugins: {
-    legend: { display: !category.value, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
+    legend: { display: !category.value, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true, color: axisColors().text } },
     tooltip: moneyTooltip,
   },
   scales: {
-    x: { stacked: !category.value, grid: { display: false } },
-    y: { stacked: !category.value, ticks: { callback: money }, grid: { color: '#eef0f6' } },
+    x: { stacked: !category.value, grid: { display: false }, ticks: { color: axisColors().text } },
+    y: { stacked: !category.value, ticks: { callback: money, color: axisColors().text }, grid: { color: axisColors().grid } },
   },
 }))
 
@@ -234,8 +234,8 @@ const residentChart = computed(() => ({
       data: periodMonths.value.map((m) =>
         category.value ? (m.residentCount ? amountOf(m, category.value) / m.residentCount : 0) : m.averagePerResident,
       ),
-      borderColor: '#5b2a86',
-      backgroundColor: 'rgba(91, 42, 134, 0.08)',
+      borderColor: primaryShade(600),
+      backgroundColor: withAlpha(primaryShade(600), 0.08),
       fill: true,
       tension: 0.25,
       pointRadius: monthCount.value > 24 ? 0 : 3,
@@ -244,16 +244,16 @@ const residentChart = computed(() => ({
 }))
 
 const monthInitials = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
-const yearShades = ['#c9b3dd', '#9467bd', '#3d1c5a']
 
 const yearChart = computed(() => {
   const years = byYear(history.value, category.value)
+  const yearShades = [primaryShade(300), primaryShade(500), primaryShade(800)] // older years lighter
   return {
     labels: monthInitials,
     datasets: years.map(([year, values], index) => ({
       label: year,
       data: values,
-      borderColor: yearShades[yearShades.length - years.length + index] ?? '#5b2a86',
+      borderColor: yearShades[yearShades.length - years.length + index] ?? primaryShade(600),
       backgroundColor: 'transparent',
       borderWidth: index === years.length - 1 ? 2.5 : 1.5,
       tension: 0.25,
@@ -266,8 +266,8 @@ const yearChart = computed(() => {
 const lineOptions = (legend: boolean) => ({
   maintainAspectRatio: false,
   interaction: { mode: 'index', intersect: false },
-  plugins: { legend: { display: legend, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } }, tooltip: moneyTooltip },
-  scales: { x: { grid: { display: false } }, y: { ticks: { callback: money }, grid: { color: '#eef0f6' } } },
+  plugins: { legend: { display: legend, position: 'bottom', labels: { boxWidth: 12, usePointStyle: true, color: axisColors().text } }, tooltip: moneyTooltip },
+  scales: { x: { grid: { display: false }, ticks: { color: axisColors().text } }, y: { ticks: { callback: money, color: axisColors().text }, grid: { color: axisColors().grid } } },
 })
 
 // ---------- expenses of the period ----------
@@ -329,7 +329,7 @@ const lineRows = computed(() =>
           </div>
         </div>
         <div v-if="category" class="category-filter">
-          <span class="swatch" :style="{ background: categoryColors[category] }" aria-hidden="true" />
+          <span class="swatch" :style="{ background: colorOf(category) }" aria-hidden="true" />
           Mostrando só <strong>{{ categoryName }}</strong>
           <Button label="Ver todas as categorias" icon="pi pi-times" size="small" text @click="category = null" />
         </div>
@@ -402,7 +402,7 @@ const lineRows = computed(() =>
                   <span class="money">{{ formatCurrency(item.amount) }}</span>
                 </span>
                 <span class="ranking-bar" aria-hidden="true">
-                  <span :style="{ width: `${(item.share / biggestShare) * 100}%`, background: categoryColors[item.category] }" />
+                  <span :style="{ width: `${(item.share / biggestShare) * 100}%`, background: colorOf(item.category) }" />
                 </span>
                 <span class="ranking-meta muted">
                   {{ Math.round(item.share * 100) }}% do total, {{ formatCurrency(item.perMonth) }}/mês
@@ -470,7 +470,7 @@ const lineRows = computed(() =>
           <Column header="Categoria" filter-field="_category" :show-filter-menu="false">
             <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">
-              <span class="swatch" :style="{ background: categoryColors[data.category as ExpenseCategory] }" aria-hidden="true" />
+              <span class="swatch" :style="{ background: colorOf(data.category as ExpenseCategory) }" aria-hidden="true" />
               {{ data._category }}
             </template>
           </Column>
@@ -533,7 +533,7 @@ const lineRows = computed(() =>
   margin-top: 0.75rem;
   padding: 0.35rem 0.5rem 0.35rem 0.75rem;
   border-radius: var(--radius-control);
-  background: var(--jabuticaba-soft);
+  background: var(--brand-soft);
   width: fit-content;
 }
 
@@ -630,8 +630,8 @@ const lineRows = computed(() =>
 }
 
 .ranking-item.is-selected {
-  background: var(--jabuticaba-soft);
-  box-shadow: inset 3px 0 0 var(--jabuticaba);
+  background: var(--brand-soft);
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 
 .ranking-item.is-dimmed {

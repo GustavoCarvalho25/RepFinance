@@ -17,7 +17,11 @@ public sealed class BillingPeriodService(
     IResidentRepository residents,
     IRoomRepository rooms,
     IRecurringExpenseRepository recurringExpenses,
+    IResidentPurchaseRepository purchases,
+    IHouseRepository houses,
     IUnitOfWork unitOfWork,
+    ICurrentUser currentUser,
+    ICurrentHouse currentHouse,
     TimeProvider timeProvider)
 {
     public async Task<IReadOnlyList<BillingPeriodSummaryDto>> ListAsync(CancellationToken cancellationToken = default) =>
@@ -53,18 +57,20 @@ public sealed class BillingPeriodService(
             }
         }
 
+        // Purchases residents sent after the previous month was published come in now
+        await Purchases.ResidentPurchaseService.IncludePendingAsync(purchases, period, cancellationToken);
+
         billingPeriods.Add(period);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return BillingPeriodMapper.ToDto(period);
     }
 
-    /// <summary>Throws an open month away (e.g. it was opened before the recurring bills were registered).</summary>
+    /// <summary>Soft delete: the month disappears from the house's screens; a platform admin can bring it back.</summary>
     public async Task DeleteAsync(string month, CancellationToken cancellationToken = default)
     {
         var period = await FindAsync(month, cancellationToken);
-        period.EnsureCanBeDeleted();
-        billingPeriods.Remove(period);
+        period.Delete(currentUser.UserId ?? Guid.Empty, timeProvider.GetUtcNow());
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
@@ -87,6 +93,7 @@ public sealed class BillingPeriodService(
             ?? throw new NotFoundException($"Room {request.RoomId} was not found.");
 
         period.AssignResident(resident, room);
+        await Purchases.ResidentPurchaseService.IncludePendingAsync(purchases, period, cancellationToken);
         return await SaveAsync(period, cancellationToken);
     }
 
@@ -151,8 +158,17 @@ public sealed class BillingPeriodService(
         period.AddExpense(request.Category, request.Description, new Money(request.Amount), request.PaidByResidentId, source, request.ExternalReference);
     }
 
-    public Task<BillingPeriodDto> RemoveExpenseAsync(string month, Guid expenseId, CancellationToken cancellationToken = default) =>
-        ChangeAsync(month, period => period.RemoveExpense(expenseId), cancellationToken);
+    public async Task<BillingPeriodDto> RemoveExpenseAsync(string month, Guid expenseId, CancellationToken cancellationToken = default)
+    {
+        var period = await FindAsync(month, cancellationToken);
+        period.RemoveExpense(expenseId);
+
+        // A purchase sent by a resident follows its expense (kept as removed, never deleted)
+        if (await purchases.FindByExpenseAsync(expenseId, cancellationToken) is { } purchase)
+            purchase.ExpenseWasRemoved(currentUser.UserId ?? Guid.Empty, timeProvider.GetUtcNow());
+
+        return await SaveAsync(period, cancellationToken);
+    }
 
     public Task<BillingPeriodDto> AddAdjustmentAsync(string month, AddAdjustmentRequest request, CancellationToken cancellationToken = default) =>
         ChangeAsync(
@@ -177,7 +193,16 @@ public sealed class BillingPeriodService(
         ChangeAsync(
             month,
             period => period.ChangeSettings(new BillingSettings(
-                Percentage.FromPercent(request.SharedAreaPercent), new Money(request.KittyPerResident))),
+                Percentage.FromPercent(request.SharedAreaPercent),
+                new Money(request.KittyPerResident),
+                request.RentRule ?? period.Settings.RentRule,
+                request.BillsRule ?? period.Settings.BillsRule)),
+            cancellationToken);
+
+    public Task<BillingPeriodDto> SetOccupancySplitAsync(string month, Guid residentId, OccupancySplitRequest request, CancellationToken cancellationToken = default) =>
+        ChangeAsync(
+            month,
+            period => period.SetOccupancySplit(residentId, request.FixedAmount is { } amount ? new Money(amount) : null, request.Weight),
             cancellationToken);
 
     public Task<BillingPeriodDto> PublishAsync(string month, CancellationToken cancellationToken = default) =>
@@ -186,14 +211,19 @@ public sealed class BillingPeriodService(
     public Task<BillingPeriodDto> ReopenAsync(string month, CancellationToken cancellationToken = default) =>
         ChangeAsync(month, period => period.Reopen(), cancellationToken);
 
-    public async Task<string> GetWhatsAppMessageAsync(string month, CancellationToken cancellationToken = default)
+    public async Task<string> GetWhatsAppMessageAsync(string month, string? appUrl = null, CancellationToken cancellationToken = default)
     {
         var period = await FindAsync(month, cancellationToken);
 
         if (period.Status == BillingPeriodStatus.Open)
             throw new DomainException($"Publish {period.ReferenceMonth} before sending the message to the group.");
 
-        return WhatsAppMessageFormatter.Format(period.ReferenceMonth, period.TotalExpenses, period.Statements);
+        var house = currentHouse.HouseId is { } id ? await houses.GetByIdAsync(id, cancellationToken) : null;
+        var link = Uri.TryCreate(appUrl, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? uri.ToString()
+            : null;
+
+        return WhatsAppMessageFormatter.Format(period.ReferenceMonth, period.TotalExpenses, period.Statements, house is { PixKey: not null }, link);
     }
 
     private async Task CopyOccupanciesAsync(BillingPeriod previous, BillingPeriod period, CancellationToken cancellationToken)
@@ -205,7 +235,7 @@ public sealed class BillingPeriodService(
 
             // People who moved out (inactive) are not carried over. The room's CURRENT score is used.
             if (resident is { IsActive: true } && room is not null)
-                period.AssignResident(resident, room);
+                period.AssignResident(resident, room, occupancy.FixedAmount, occupancy.Weight);
         }
     }
 

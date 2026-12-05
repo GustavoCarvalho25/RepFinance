@@ -19,6 +19,7 @@ internal sealed class ApiExceptionHandler(
         var (status, title) = exception switch
         {
             NotFoundException => (StatusCodes.Status404NotFound, "Resource not found"),
+            ForbiddenException => (StatusCodes.Status403Forbidden, "Not allowed"),
             DomainException => (StatusCodes.Status422UnprocessableEntity, "Business rule violated"),
             BadHttpRequestException badRequest => (badRequest.StatusCode, "Invalid request"),
             ArgumentException or System.Text.Json.JsonException => (StatusCodes.Status400BadRequest, "Invalid request"),

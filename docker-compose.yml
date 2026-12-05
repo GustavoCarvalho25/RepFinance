@@ -16,5 +16,24 @@ services:
       interval: 5s
       retries: 10
 
+  # SaaS branch: its own database, so the house's real data (above) never sees the new schema.
+  # Start only this one with: docker compose up -d postgres-saas
+  postgres-saas:
+    image: postgres:17
+    container_name: repfin-saas-postgres
+    environment:
+      POSTGRES_USER: repfin
+      POSTGRES_PASSWORD: repfin
+      POSTGRES_DB: repfin
+    ports:
+      - "5433:5432"
+    volumes:
+      - repfin-saas-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U repfin"]
+      interval: 5s
+      retries: 10
+
 volumes:
   repfinance-data:
+  repfin-saas-data:

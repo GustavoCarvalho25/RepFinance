@@ -27,12 +27,14 @@ internal static class BillingPeriodMapper
             PublishedAt: period.PublishedAt,
             SharedAreaPercent: period.Settings.SharedAreaShare.Fraction * 100m,
             KittyPerResident: period.Settings.KittyPerResident.Amount,
+            RentRule: period.Settings.RentRule.ToString(),
+            BillsRule: period.Settings.BillsRule.ToString(),
             Rent: period.Rent.Amount,
             SharedExpenses: period.SharedExpenses.Amount,
             TotalExpenses: period.TotalExpenses.Amount,
             Occupancies: period.Occupancies
                 .OrderBy(o => o.RoomName).ThenBy(o => o.ResidentName)
-                .Select(o => new OccupancyDto(o.ResidentId, o.ResidentName, o.RoomId, o.RoomName, o.RoomScore.Value))
+                .Select(o => new OccupancyDto(o.ResidentId, o.ResidentName, o.RoomId, o.RoomName, o.RoomScore.Value, o.FixedAmount?.Amount, o.Weight))
                 .ToList(),
             Expenses: period.Expenses
                 .OrderBy(e => e.Category).ThenBy(e => e.Description)

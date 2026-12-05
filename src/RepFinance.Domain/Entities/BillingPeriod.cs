@@ -34,6 +34,10 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     public BillingSettings Settings { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
 
+    /// <summary>Soft delete: set when a treasurer deletes the month (hidden from the house, kept for the admin).</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
+    public Guid? DeletedByUserId { get; private set; }
+
     /// <summary>Came from the old spreadsheet: amounts were recorded, not calculated, so it can never be recalculated.</summary>
     public bool IsImported { get; private set; }
 
@@ -144,7 +148,9 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         return period;
     }
 
-    public void AssignResident(Resident resident, Room room)
+    /// <param name="fixedAmount">Carried from the previous month (fixed rent).</param>
+    /// <param name="weight">Carried from the previous month (split by weight).</param>
+    public void AssignResident(Resident resident, Room room, Money? fixedAmount = null, decimal? weight = null)
     {
         Guard.Against.Null(resident, nameof(resident));
         Guard.Against.Null(room, nameof(room));
@@ -160,7 +166,7 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         if (peopleInRoom >= room.Capacity)
             throw new DomainException($"{room.Name} is full (capacity {room.Capacity}).");
 
-        _occupancies.Add(new Occupancy(resident.Id, resident.Name, room.Id, room.Name, room.Score));
+        _occupancies.Add(new Occupancy(resident.Id, resident.Name, room.Id, room.Name, room.Score, fixedAmount, weight));
     }
 
     public void UnassignResident(Guid residentId)
@@ -254,13 +260,21 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     }
 
     /// <summary>
-    /// A month can be thrown away only while it is open (nothing was published or paid yet), e.g. to open it again
-    /// after registering the recurring bills.
+    /// "Excluir mês" is a soft delete: the month disappears from every screen of the house, but nothing is erased.
+    /// A platform admin still sees it (with its status) and can bring it back or erase it for good.
     /// </summary>
-    public void EnsureCanBeDeleted()
+    public void Delete(Guid deletedByUserId, DateTimeOffset deletedAt)
     {
-        if (Status != BillingPeriodStatus.Open || _payments.Count > 0)
-            throw new DomainException($"Billing period {ReferenceMonth} is {Status}: only an open month can be deleted. Reopen it first.");
+        if (DeletedAt is not null)
+            throw new DomainException($"{ReferenceMonth} was already deleted.");
+        DeletedAt = deletedAt;
+        DeletedByUserId = deletedByUserId;
+    }
+
+    public void Restore()
+    {
+        DeletedAt = null;
+        DeletedByUserId = null;
     }
 
     /// <summary>"This bill did not come this month": stops waiting for it.</summary>
@@ -341,6 +355,25 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     }
 
     /// <summary>Changes the split rules of this month only (the next month copies them when it opens).</summary>
+    /// <summary>What one resident pays when the rent is fixed, and/or their weight when splitting by weight.</summary>
+    public void SetOccupancySplit(Guid residentId, Money? fixedAmount, decimal? weight)
+    {
+        EnsureIsOpen();
+
+        var index = _occupancies.FindIndex(o => o.ResidentId == residentId);
+        if (index < 0)
+            throw new DomainException("This resident is not in this billing period.");
+
+        if (fixedAmount is { IsNegative: true })
+            throw new DomainException("A fixed amount cannot be negative.");
+        if (fixedAmount is { HasAtMostTwoDecimalPlaces: false })
+            throw new DomainException("A fixed amount must be in cents.");
+        if (weight is <= 0m)
+            throw new DomainException("A weight must be greater than zero.");
+
+        _occupancies[index] = _occupancies[index] with { FixedAmount = fixedAmount, Weight = weight };
+    }
+
     public void ChangeSettings(BillingSettings settings)
     {
         EnsureIsOpen();
@@ -355,8 +388,11 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
     {
         EnsureIsOpen();
 
-        if (!Rent.IsPositive)
+        // With a fixed rent per person, what the house pays the landlord does not change what each one pays
+        if (!Rent.IsPositive && Settings.RentRule != RentSplitRule.Fixed)
             throw new DomainException($"Add the rent expense before publishing {ReferenceMonth}.");
+
+        EnsureSplitIsComplete();
 
         var pending = PendingExpenses;
         if (pending.Count > 0)
@@ -459,6 +495,20 @@ public sealed class BillingPeriod : Entity, IAggregateRoot
         }
 
         Status = BillingPeriodStatus.Closed;
+    }
+
+    /// <summary>Fixed rent needs everyone's amount; splitting by weight needs everyone's weight.</summary>
+    private void EnsureSplitIsComplete()
+    {
+        var missing = Settings.RentRule == RentSplitRule.Fixed
+            ? _occupancies.Where(o => o.FixedAmount is null).Select(o => o.ResidentName).ToList()
+            : [];
+        if (missing.Count > 0)
+            throw new DomainException($"Fill in the fixed amount of: {string.Join(", ", missing)}.");
+
+        var withoutWeight = Settings.UsesWeights ? _occupancies.Where(o => o.Weight is null).Select(o => o.ResidentName).ToList() : [];
+        if (withoutWeight.Count > 0)
+            throw new DomainException($"Fill in the weight of: {string.Join(", ", withoutWeight)}.");
     }
 
     private RentCalculationInput BuildCalculationInput()

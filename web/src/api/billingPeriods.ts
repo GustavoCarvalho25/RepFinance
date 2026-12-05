@@ -1,11 +1,5 @@
 import { fileForm, http } from './http'
-import type {
-  AdjustmentType,
-  BankStatement,
-  BillingPeriod,
-  BillingPeriodSummary,
-  ExpenseCategory,
-} from '../types/api'
+import type { AdjustmentType, BankStatement, BillingPeriod, BillingPeriodSummary, ExpenseCategory, RentSplitRule, BillsSplitRule } from '../types/api'
 
 export interface ExpenseInput {
   category: ExpenseCategory
@@ -42,8 +36,11 @@ export const billingPeriodsApi = {
   async bringRecurring(month: string) {
     return (await http.post<BillingPeriod>(`${path(month)}/recurring-expenses`)).data
   },
-  async updateSettings(month: string, sharedAreaPercent: number, kittyPerResident: number) {
-    return (await http.put<BillingPeriod>(`${path(month)}/settings`, { sharedAreaPercent, kittyPerResident })).data
+  async updateSettings(month: string, settings: { sharedAreaPercent: number; kittyPerResident: number; rentRule: RentSplitRule; billsRule: BillsSplitRule }) {
+    return (await http.put<BillingPeriod>(`${path(month)}/settings`, settings)).data
+  },
+  async setOccupancySplit(month: string, residentId: string, fixedAmount: number | null, weight: number | null) {
+    return (await http.put<BillingPeriod>(`${path(month)}/occupancies/${residentId}/split`, { fixedAmount, weight })).data
   },
   async assignResident(month: string, residentId: string, roomId: string) {
     return (await http.post<BillingPeriod>(`${path(month)}/occupancies`, { residentId, roomId })).data
@@ -81,8 +78,8 @@ export const billingPeriodsApi = {
   async reopen(month: string) {
     return (await http.post<BillingPeriod>(`${path(month)}/reopen`)).data
   },
-  async whatsAppMessage(month: string) {
-    return (await http.get<string>(`${path(month)}/whatsapp-message`, { responseType: 'text' })).data
+  async whatsAppMessage(month: string, link: string) {
+    return (await http.get<string>(`${path(month)}/whatsapp-message`, { responseType: 'text', params: { link } })).data
   },
 }
 

@@ -1,0 +1,36 @@
+# Render Blueprint: Divo on the free plan (one web service: the API serving the frontend).
+# Render → New → Blueprint → this repository. Values marked sync: false are asked for on the first deploy.
+# Step by step: docs/deploy.md
+services:
+  - type: web
+    name: divo
+    runtime: docker
+    plan: free
+    region: virginia # same AWS region as the Neon database (us-east-1): fewer milliseconds per query
+    branch: main
+    dockerfilePath: src/RepFinance.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Render's proxy ends HTTPS: trust X-Forwarded-Proto so the cookie is Secure and links use https
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+      # The free plan has no deploy step: apply new migrations when the app starts
+      - key: Database__MigrateOnStartup
+        value: "true"
+      - key: ConnectionStrings__RepFinance
+        sync: false
+      - key: App__PublicUrl
+        sync: false
+      - key: Email__Host
+        value: smtp-relay.brevo.com
+      - key: Email__Port
+        value: "587"
+      - key: Email__User
+        sync: false
+      - key: Email__Password
+        sync: false
+      - key: Email__From
+        sync: false

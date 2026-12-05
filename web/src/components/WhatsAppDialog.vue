@@ -3,6 +3,8 @@ import { ref, watch } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
+import { useRouter } from 'vue-router'
+import { useSession } from '../stores/session'
 import { useToast } from 'primevue/usetoast'
 import { billingPeriodsApi } from '../api/billingPeriods'
 import { useAction } from '../composables/useAction'
@@ -13,11 +15,22 @@ const visible = defineModel<boolean>('visible', { required: true })
 const { busy, run } = useAction()
 const toast = useToast()
 const message = ref('')
+const session = useSession()
+const router = useRouter()
 
-watch(visible, async (isVisible) => {
-  if (!isVisible) return
+/** Residents open their own page from the group: amounts, details and the Pix QR Code are there. */
+function portalLink() {
+  const path = router.resolve({ name: 'portal', params: { houseId: session.houseId ?? '' } }).href
+  return new URL(path, window.location.origin).toString()
+}
+
+async function load() {
   message.value = ''
-  message.value = (await run(() => billingPeriodsApi.whatsAppMessage(props.month))) ?? ''
+  message.value = (await run(() => billingPeriodsApi.whatsAppMessage(props.month, portalLink()))) ?? ''
+}
+
+watch(visible, (isVisible) => {
+  if (isVisible) load()
 })
 
 async function copy() {

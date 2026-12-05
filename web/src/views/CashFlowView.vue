@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import Chart from 'primevue/chart'
+import { axisColors, cssVar } from '../utils/chartColors'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Dialog from 'primevue/dialog'
@@ -29,8 +30,8 @@ const recent = computed(() => (cashFlow.value?.months ?? []).slice(-18))
 const chartData = computed(() => ({
   labels: recent.value.map((m) => shortMonth(m.referenceMonth)),
   datasets: [
-    { label: 'Entradas', data: recent.value.map((m) => m.in), backgroundColor: '#2b8a5e', borderRadius: 2 },
-    { label: 'Saídas', data: recent.value.map((m) => m.out), backgroundColor: '#d9480f', borderRadius: 2 },
+    { label: 'Entradas', data: recent.value.map((m) => m.in), backgroundColor: cssVar('--paid', '#2b8a5e'), borderRadius: 2 },
+    { label: 'Saídas', data: recent.value.map((m) => m.out), backgroundColor: cssVar('--owing', '#d9480f'), borderRadius: 2 },
   ],
 }))
 
@@ -38,10 +39,10 @@ const money = (value: number | string) => formatCurrency(Number(value))
 const chartOptions = {
   maintainAspectRatio: false,
   plugins: {
-    legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
+    legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true, color: axisColors().text } },
     tooltip: { callbacks: { label: (ctx: { dataset: { label?: string }; parsed: { y: number } }) => `${ctx.dataset.label}: ${money(ctx.parsed.y)}` } },
   },
-  scales: { x: { grid: { display: false } }, y: { ticks: { callback: money }, grid: { color: '#eef0f6' } } },
+  scales: { x: { grid: { display: false }, ticks: { color: axisColors().text } }, y: { ticks: { callback: money, color: axisColors().text }, grid: { color: axisColors().grid } } },
 }
 
 async function openMonth(month: CashFlowMonth) {

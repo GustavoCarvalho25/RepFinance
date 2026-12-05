@@ -6,7 +6,7 @@ internal static class RoomEndpoints
 {
     public static IEndpointRouteBuilder MapRoomEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/rooms").WithTags("Rooms");
+        var group = app.MapGroup("/rooms").WithTags("Rooms");
 
         group.MapGet("/", async (RoomService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ListAsync(ct)))
@@ -19,7 +19,7 @@ internal static class RoomEndpoints
         group.MapPost("/", async (CreateRoomRequest request, RoomService service, CancellationToken ct) =>
             {
                 var room = await service.CreateAsync(request, ct);
-                return TypedResults.Created($"/api/rooms/{room.Id}", room);
+                return TypedResults.Created($"rooms/{room.Id}", room);
             })
             .WithSummary("Registers a room with its score (0 to 10) and capacity");
 

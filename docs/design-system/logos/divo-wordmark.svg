@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 208 104" role="img" aria-label="Divo">
+  <g fill="none" stroke="#241634" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="32" cy="68" r="18"/>
+    <path d="M50 12v74"/>
+    <path d="M76 50v36"/>
+    <path d="M94 50l20 36 20-36"/>
+  </g>
+  <circle cx="76" cy="24" r="7" fill="#241634"/>
+  <circle cx="179" cy="68" r="18" fill="none" stroke="#FFB547" stroke-width="10"/>
+  <circle cx="165" cy="68" r="18" fill="none" stroke="#5B2E91" stroke-width="11"/>
+</svg>

@@ -6,7 +6,7 @@ export type ExpenseCategory =
 
 export type BillingPeriodStatus = 'Open' | 'Published' | 'Closed'
 export type AdjustmentType = 'Fine' | 'Discount'
-export type ExpenseSource = 'Manual' | 'Recurring' | 'BankStatement'
+export type ExpenseSource = 'Manual' | 'Recurring' | 'BankStatement' | 'Resident'
 export type Direction = 'Debit' | 'Credit' | 'Yield'
 
 export interface ProblemDetails {
@@ -20,6 +20,8 @@ export interface Resident {
   name: string
   isActive: boolean
   statementName: string | null
+  /** Accepted an invite: signs in to the portal */
+  hasAccess: boolean
 }
 
 export interface Room {
@@ -60,7 +62,14 @@ export interface Occupancy {
   roomId: string
   roomName: string
   roomScore: number
+  /** Rent this resident pays when the rule is "Fixed" */
+  fixedAmount: number | null
+  /** This resident's weight when splitting by weight */
+  weight: number | null
 }
+
+export type RentSplitRule = 'RoomScore' | 'Equal' | 'Fixed' | 'Weight'
+export type BillsSplitRule = 'Equal' | 'Weight' | 'Included'
 
 export interface Expense {
   id: string
@@ -113,6 +122,8 @@ export interface BillingPeriod {
   publishedAt: string | null
   sharedAreaPercent: number
   kittyPerResident: number
+  rentRule: RentSplitRule
+  billsRule: BillsSplitRule
   rent: number
   sharedExpenses: number
   totalExpenses: number
@@ -313,4 +324,83 @@ export interface ImportResult {
   skippedMonths: string[]
   createdResidents: string[]
   warnings: string[]
+}
+
+// ---------- accounts and houses ----------
+
+export type HouseRole = 'Treasurer' | 'Resident' | 'Guest'
+
+export interface House {
+  id: string
+  name: string
+  slug: string
+  /** null when a platform admin sees a house they are not a member of */
+  role: HouseRole | null
+  memberCount: number
+  /** "#rrggbb", or null for Divo's default */
+  primaryColor: string | null
+  sidebarColor: string | null
+  /** Pix residents pay to (null = no Pix in the bills) */
+  pixKey: string | null
+  pixReceiverName: string | null
+  pixCity: string | null
+  /** The platform admin turned on the old VaiDaNada spreadsheet importer for this house */
+  legacySpreadsheetImport: boolean
+}
+
+export interface Me {
+  id: string
+  name: string
+  email: string
+  isPlatformAdmin: boolean
+  status: 'Pending' | 'Active' | 'Blocked'
+  houses: House[]
+}
+
+// ---------- resident portal ----------
+
+export type PurchaseStatus = 'Pending' | 'Included' | 'Removed'
+
+export interface Purchase {
+  id: string
+  residentId: string
+  residentName: string
+  description: string
+  category: ExpenseCategory
+  amount: number
+  purchasedOn: string
+  submittedAt: string
+  status: PurchaseStatus
+  /** month it went into */
+  month: string | null
+  removedAt: string | null
+  removalReason: string | null
+  removedByResident: boolean
+}
+
+export interface PortalMonth {
+  month: string
+  status: BillingPeriodStatus
+  isPreview: boolean
+  rentSubtotal: number
+  kitty: number
+  fines: number
+  reimbursements: number
+  discounts: number
+  amountDue: number
+  paid: number
+  balance: number
+  /** "Pix copia e cola" with what is still owed (while waiting for payments) */
+  pixCode: string | null
+  pixKey: string | null
+}
+
+export interface Portal {
+  residentId: string
+  name: string
+  current: PortalMonth | null
+  history: PortalMonth[]
+  purchases: Purchase[]
+  /** month a purchase sent now goes into; null = waits for the next month */
+  purchasesGoTo: string | null
 }

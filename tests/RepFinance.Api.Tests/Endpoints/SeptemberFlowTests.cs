@@ -111,8 +111,8 @@ public class SeptemberFlowTests(ApiFactory factory) : ApiTestBase(factory)
         message.Should().StartWith("*Aluguel 09/2026*");
         message.Should().Contain("Total das contas: R$ 6.475,16");
         message.Should().Contain("• Oscar: R$ 545,09");
-        message.Should().Contain("• Tonny: R$ 271,96 (reembolso de R$ 235,10)");
-        message.Should().Contain("• Buzz: R$ 440,16 (multa de R$ 10,00; reembolso de R$ 76,90)");
+        message.Should().Contain("• Tonny: R$ 271,96").And.NotContain("reembolso");
+        message.Should().Contain("• Buzz: R$ 440,16");
 
         // Assert 3: a published month can no longer change
         var lateExpense = await Client.PostAsJsonAsync($"{BasePath}/expenses",

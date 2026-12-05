@@ -9,6 +9,9 @@ internal sealed class ResidentRepository(RepFinanceDbContext context) : IResiden
     public Task<Resident?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         context.Residents.FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
 
+    public Task<Resident?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        context.Residents.FirstOrDefaultAsync(r => r.UserId == userId, cancellationToken);
+
     public async Task<IReadOnlyList<Resident>> ListAsync(bool onlyActive = false, CancellationToken cancellationToken = default) =>
         await context.Residents
             .Where(r => !onlyActive || r.IsActive)

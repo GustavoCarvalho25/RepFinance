@@ -1,5 +1,10 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Identity;
+using RepFinance.Api.Admin;
+using RepFinance.Api.Auth;
 using RepFinance.Api.Endpoints;
+using RepFinance.Application.Common;
+using RepFinance.Application.Houses;
 using RepFinance.Api.ErrorHandling;
 using RepFinance.Application.BankStatements;
 using RepFinance.Application.BillingPeriods;
@@ -21,9 +26,34 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("RepFinance")
     ?? throw new InvalidOperationException("Connection string 'RepFinance' was not found.");
 
-builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddInfrastructure(connectionString, builder.Configuration.GetSection("Email").Get<RepFinance.Infrastructure.Email.EmailOptions>());
+
+// Who is calling and which house: one object per request, filled by RequestContextMiddleware
+builder.Services.AddScoped<RequestContext>();
+builder.Services.AddScoped<ICurrentHouse>(provider => provider.GetRequiredService<RequestContext>());
+builder.Services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<RequestContext>());
+
+// Sign-in with an HttpOnly cookie (Identity). An API answers 401/403 instead of redirecting to a login page.
+// Production with the frontend on another domain needs Auth:CrossSiteCookie=true (SameSite=None; Secure).
+var crossSiteCookie = builder.Configuration.GetValue<bool>("Auth:CrossSiteCookie");
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "repfin.auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = crossSiteCookie ? SameSiteMode.None : SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = crossSiteCookie ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+    options.ExpireTimeSpan = TimeSpan.FromDays(30);
+    options.SlidingExpiration = true;
+    options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
+    options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+});
+builder.Services.AddAuthorization();
 
 // Use cases (one instance per request, like the DbContext they depend on)
+builder.Services.AddScoped<HouseService>();
+builder.Services.AddScoped<RepFinance.Application.Purchases.ResidentPurchaseService>();
+builder.Services.AddScoped<RepFinance.Application.Portal.PortalService>();
 builder.Services.AddScoped<ResidentService>();
 builder.Services.AddScoped<RoomService>();
 builder.Services.AddScoped<BillingPeriodService>();
@@ -37,13 +67,14 @@ builder.Services.AddScoped<SettlementService>();
 builder.Services.AddScoped<ResidentHistoryService>();
 builder.Services.AddScoped<CashFlowService>();
 builder.Services.AddScoped<HistoryImportService>();
+builder.Services.AddScoped<TemplateImportService>();
 builder.Services.AddSingleton(TimeProvider.System); // injectable clock: tests can replace it
 
 // CORS: in production the frontend (Render static site) lives on another domain than the API.
 // Locally the Vite proxy makes them the same origin, so this list can stay empty.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
-    options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
+    options.AddDefaultPolicy(policy => policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 // Errors as RFC 9457 Problem Details, all handled in one place
 builder.Services.AddProblemDetails();
@@ -59,17 +90,28 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 
 app.UseExceptionHandler();
+
+// In production the API also serves the built frontend (wwwroot): one address, so the sign-in cookie is first-party
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseCors();
+app.UseMiddleware<CsrfHeaderMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<RequestContextMiddleware>();
+
+// Locally the database always follows the code: pulling a branch with new migrations is enough.
+// In production only when Database:MigrateOnStartup=true (the free host has no deploy step to run them).
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var database = scope.ServiceProvider.GetRequiredService<RepFinance.Infrastructure.Persistence.RepFinanceDbContext>();
+    await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.MigrateAsync(database.Database);
+}
 
 if (app.Environment.IsDevelopment())
 {
-    // Locally the database always follows the code: pulling a branch with new migrations is enough.
-    // In production migrations are applied on purpose, as a deploy step, never silently at startup.
-    await using (var scope = app.Services.CreateAsyncScope())
-    {
-        var database = scope.ServiceProvider.GetRequiredService<RepFinance.Infrastructure.Persistence.RepFinanceDbContext>();
-        await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.MigrateAsync(database.Database);
-    }
 
     app.MapOpenApi();                    // GET /openapi/v1.json
     app.MapScalarApiReference(options => // GET /scalar  (interactive UI, the modern replacement for Swagger UI)
@@ -84,13 +126,30 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = Dat
     .WithSummary("Checks whether the API is running")
     .WithTags("System");
 
-app.MapResidentEndpoints();
-app.MapRoomEndpoints();
-app.MapBillingPeriodEndpoints();
-app.MapSettingsEndpoints();
-app.MapInsightsEndpoints();
-app.MapSettlementEndpoints();
-app.MapHistoryEndpoints();
+app.MapAuthEndpoints();
+app.MapHouseEndpoints();
+app.MapAdminEndpoints();
+app.MapInviteEndpoints();
+
+// Everything about one house lives under /api/houses/{houseId}/...: signed in, and a treasurer of that house
+// (or a platform admin). RequestContextMiddleware checks the membership and sets the house for the database.
+var house = app.MapGroup("/api/houses/{houseId:guid}")
+    .RequireAuthorization()
+    .WithMetadata(new HouseScopedMetadata());
+
+house.MapResidentEndpoints();
+house.MapRoomEndpoints();
+house.MapBillingPeriodEndpoints();
+house.MapSettingsEndpoints();
+house.MapInsightsEndpoints();
+house.MapSettlementEndpoints();
+house.MapHistoryEndpoints();
+house.MapPortalEndpoints();
+house.MapInviteCreation();
+house.MapMemberEndpoints();
+
+// Any other path that is not the API is a page of the frontend (Vue router): send its index.html
+app.MapFallbackToFile("{*path:regex(^(?!api/|health).*$)}", "index.html");
 
 app.Run();
 

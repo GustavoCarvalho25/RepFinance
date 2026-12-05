@@ -9,13 +9,13 @@ namespace RepFinance.Application.Exports;
 public sealed record SpreadsheetExportFile(string FileName, byte[] Content);
 
 /// <summary>
-/// The months of the system laid out like tabs 1, 2 and 4 of the old spreadsheet, so they can be copied and pasted there:
+/// The months laid out in three history sheets (cash flow, bills of the month, payments per resident), easy to copy into a spreadsheet:
 /// <list type="bullet">
-/// <item>"1. Fluxo de Caixa": one "GASTOS month" block per month (Data, Quem, O que, Valor, Reembolso), starting at column B.
+/// <item>"Fluxo de Caixa": one "GASTOS month" block per month (Data, Quem, O que, Valor, Reembolso), starting at column B.
 /// The "Caixa" column is left out: it is a formula in the spreadsheet. Rent lines are rent + kitty without the advances
 /// (each purchase a resident paid is its own negative line), as the spreadsheet asks.</item>
-/// <item>"2. Contas do Mês": one row per month, with the category columns in the spreadsheet's order.</item>
-/// <item>"4. Controle de Pagamentos": residents down, months across; the value is each one's share, without kitty.</item>
+/// <item>"Contas do Mês": one row per month, with the category columns in the spreadsheet's order.</item>
+/// <item>"Controle de Pagamentos": residents down, months across; the value is each one's share, without kitty.</item>
 /// </list>
 /// </summary>
 public sealed class SpreadsheetExportService(IBillingPeriodRepository billingPeriods, ISpreadsheetWriter writer)
@@ -50,7 +50,7 @@ public sealed class SpreadsheetExportService(IBillingPeriodRepository billingPer
             .ToList();
 
         var sheets = new[] { CashFlow(periods), Bills(periods), Payments(periods) };
-        var name = first == last ? $"repfinance-{first}.xlsx" : $"repfinance-{first}-a-{last}.xlsx";
+        var name = first == last ? $"divo-{first}.xlsx" : $"divo-{first}-a-{last}.xlsx";
         return new SpreadsheetExportFile(name, writer.Write(sheets));
     }
 
@@ -91,7 +91,7 @@ public sealed class SpreadsheetExportService(IBillingPeriodRepository billingPer
             }
         }
 
-        return new ExportSheet("1. Fluxo de Caixa", rows, [4, 12, 16, 28, 14, 11]);
+        return new ExportSheet("Fluxo de Caixa", rows, [4, 12, 16, 28, 14, 11]);
     }
 
     // ---------- tab 2 ----------
@@ -132,7 +132,7 @@ public sealed class SpreadsheetExportService(IBillingPeriodRepository billingPer
             rows.Add(row);
         }
 
-        return new ExportSheet("2. Contas do Mês", rows, [7, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 12]);
+        return new ExportSheet("Contas do Mês", rows, [7, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 12]);
     }
 
     // ---------- tab 4 ----------
@@ -165,7 +165,7 @@ public sealed class SpreadsheetExportService(IBillingPeriodRepository billingPer
             rows.Add(row);
         }
 
-        return new ExportSheet("4. Controle de Pagamentos", rows, [16, .. periods.Select(_ => 12d)]);
+        return new ExportSheet("Controle de Pagamentos", rows, [16, .. periods.Select(_ => 12d)]);
     }
 
     private static ExportCell H(string text) => ExportCell.Of(text, ExportCellStyle.Header);

@@ -17,6 +17,8 @@ import OpenMonthDialog from '../components/OpenMonthDialog.vue'
 import PendingBillDialog from '../components/PendingBillDialog.vue'
 import ImportStatementDialog from '../components/ImportStatementDialog.vue'
 import ExportSpreadsheetDialog from '../components/ExportSpreadsheetDialog.vue'
+import { purchasesApi } from '../api/portal'
+import Dialog from 'primevue/dialog'
 import WhatsAppDialog from '../components/WhatsAppDialog.vue'
 import { billingPeriodsApi, type ExpenseInput } from '../api/billingPeriods'
 import { residentsApi, roomsApi } from '../api/settings'
@@ -24,8 +26,8 @@ import ColumnFilter from '../components/ColumnFilter.vue'
 import { useTableFilters } from '../composables/useTableFilters'
 import { useAction } from '../composables/useAction'
 import { useMonths } from '../composables/useMonths'
-import type { AdjustmentType, BillingPeriod, Expense, ExpenseCategory, PendingExpense, Resident, Room } from '../types/api'
-import { adjustmentLabels, categoryLabels, categoryOptions, formatCurrency, formatMonth, monthName } from '../utils/format'
+import type { AdjustmentType, BillingPeriod, BillsSplitRule, Expense, ExpenseCategory, Occupancy, PendingExpense, Purchase, RentSplitRule, Resident, Room } from '../types/api'
+import { adjustmentLabels, categoryLabels, categoryOptions, formatCurrency, formatDate, formatMonth, monthName } from '../utils/format'
 
 const props = defineProps<{ month?: string }>()
 const router = useRouter()
@@ -60,6 +62,7 @@ onMounted(async () => {
     rooms.value = roomList
   })
   await showMonth(props.month)
+  await loadPurchases()
 })
 
 watch(() => props.month, (value) => showMonth(value))
@@ -138,7 +141,11 @@ function removeExpense(expense: Expense) {
     message: `Remover "${expense.description}" (${formatCurrency(expense.amount)})?`,
     acceptProps: { label: 'Remover', severity: 'danger' },
     rejectProps: { label: 'Cancelar', text: true },
-    accept: async () => replace(await run(() => billingPeriodsApi.removeExpense(month.value, expense.id), 'Despesa removida')),
+    accept: async () => {
+      replace(await run(() => billingPeriodsApi.removeExpense(month.value, expense.id), 'Despesa removida'))
+      // A purchase sent by a resident stays in the grid below, out of the expenses, ready to come back
+      if (expense.source === 'Resident') await loadPurchases()
+    },
   })
 }
 
@@ -157,7 +164,7 @@ function dismissPending(bill: PendingExpense) {
   })
 }
 
-const sourceLabels = { Manual: 'Digitada', Recurring: 'Conta fixa', BankStatement: 'Extrato' } as const
+const sourceLabels = { Manual: 'Digitada', Recurring: 'Conta fixa', BankStatement: 'Extrato', Resident: 'Morador' } as const
 
 // ---------- residents of the month ----------
 
@@ -207,14 +214,58 @@ async function removeAdjustment(id: string) {
 
 // ---------- rules ----------
 
-const rules = ref({ sharedAreaPercent: 50, kittyPerResident: 10 })
+const rules = ref<{ sharedAreaPercent: number; kittyPerResident: number; rentRule: RentSplitRule; billsRule: BillsSplitRule }>({
+  sharedAreaPercent: 50,
+  kittyPerResident: 10,
+  rentRule: 'RoomScore',
+  billsRule: 'Equal',
+})
 watch(period, (value) => {
-  if (value) rules.value = { sharedAreaPercent: value.sharedAreaPercent, kittyPerResident: value.kittyPerResident }
+  if (value)
+    rules.value = {
+      sharedAreaPercent: value.sharedAreaPercent,
+      kittyPerResident: value.kittyPerResident,
+      rentRule: value.rentRule,
+      billsRule: value.billsRule,
+    }
 })
 
+const rentRuleOptions: { value: RentSplitRule; label: string; hint: string }[] = [
+  { value: 'RoomScore', label: 'Nota do quarto', hint: 'Uma parte igual para todos (áreas comuns) e o resto pela nota de cada quarto.' },
+  { value: 'Equal', label: 'Igual para todos', hint: 'O aluguel dividido igualmente.' },
+  { value: 'Fixed', label: 'Valor fixo por pessoa', hint: 'Cada um paga um valor combinado, não importa o valor do aluguel.' },
+  { value: 'Weight', label: 'Por peso', hint: 'Cada um tem um peso (por exemplo, 30 para o quarto maior) e o aluguel é dividido na proporção.' },
+]
+const billsRuleOptions: { value: BillsSplitRule; label: string; hint: string }[] = [
+  { value: 'Equal', label: 'Igual para todos', hint: 'Luz, água, internet e compras divididas igualmente.' },
+  { value: 'Weight', label: 'Por peso', hint: 'Pelos mesmos pesos do aluguel.' },
+  { value: 'Included', label: 'Inclusas no aluguel', hint: 'Ninguém paga as contas à parte: a casa cobre.' },
+]
+const rentHint = computed(() => rentRuleOptions.find((o) => o.value === rules.value.rentRule)?.hint ?? '')
+const billsHint = computed(() => billsRuleOptions.find((o) => o.value === rules.value.billsRule)?.hint ?? '')
+
+/** Which per-resident value the saved rules need (the table shows the matching column). */
+const needsFixed = computed(() => period.value?.rentRule === 'Fixed')
+const needsWeight = computed(() => period.value?.rentRule === 'Weight' || period.value?.billsRule === 'Weight')
+const usesScore = computed(() => period.value?.rentRule === 'RoomScore')
+
 async function saveRules() {
-  const { sharedAreaPercent, kittyPerResident } = rules.value
-  replace(await run(() => billingPeriodsApi.updateSettings(month.value, sharedAreaPercent, kittyPerResident), 'Regras salvas'))
+  replace(await run(() => billingPeriodsApi.updateSettings(month.value, { ...rules.value }), 'Regras salvas'))
+}
+
+/** "R$ 1.200,50" → 1200.5; empty → null (the InputNumber's blur event gives the formatted text). */
+function fromInput(text: string): number | null {
+  const clean = text.replace(/[^\d,-]/g, '').replace(',', '.')
+  const value = Number(clean)
+  return clean === '' || Number.isNaN(value) ? null : value
+}
+
+/** Saves one resident's fixed amount or weight as soon as the field is left. */
+async function saveSplit(occupancy: Occupancy, field: 'fixedAmount' | 'weight', value: number | null) {
+  if (value === occupancy[field]) return
+  const fixedAmount = field === 'fixedAmount' ? value : occupancy.fixedAmount
+  const weight = field === 'weight' ? value : occupancy.weight
+  replace(await run(() => billingPeriodsApi.setOccupancySplit(month.value, occupancy.residentId, fixedAmount, weight)))
 }
 
 // ---------- publish ----------
@@ -253,13 +304,62 @@ function reopen() {
   })
 }
 
+// ---------- purchases sent by residents ----------
+
+const purchases = ref<Purchase[]>([])
+
+async function loadPurchases() {
+  purchases.value = (await run(purchasesApi.list)) ?? []
+}
+
+/** This month's purchases, plus the ones waiting for the next month to open. */
+const monthPurchases = computed(() =>
+  purchases.value.filter((p) => p.month === month.value || p.status === 'Pending' || (p.status === 'Removed' && p.month === month.value)),
+)
+
+/** A waiting or removed purchase can go into this month while it is open and the resident is part of it. */
+function canInclude(purchase: Purchase) {
+  return (
+    isOpen.value &&
+    purchase.status !== 'Included' &&
+    (period.value?.occupancies ?? []).some((o) => o.residentId === purchase.residentId)
+  )
+}
+
+async function includePurchase(purchase: Purchase) {
+  const included = await run(() => purchasesApi.include(purchase.id, month.value), `${purchase.description} voltou para as despesas`)
+  if (!included) return
+  await loadPurchases()
+  await showMonth(month.value)
+}
+
+const removeDialog = ref(false)
+const removing = ref<Purchase | null>(null)
+const removalReason = ref('')
+
+function askRemove(purchase: Purchase) {
+  removing.value = purchase
+  removalReason.value = ''
+  removeDialog.value = true
+}
+
+async function confirmRemove() {
+  const purchase = removing.value
+  if (!purchase) return
+  const removed = await run(() => purchasesApi.remove(purchase.id, removalReason.value.trim() || null), 'Compra removida')
+  if (!removed) return
+  removeDialog.value = false
+  await loadPurchases()
+  await showMonth(month.value)
+}
+
 /** Throws the open month away, e.g. to open it again after registering the recurring bills. */
 function deleteMonth() {
   const p = period.value
   if (!p) return
   confirm.require({
     header: `Excluir ${formatMonth(p.referenceMonth)}`,
-    message: 'O mês aberto e tudo que foi lançado nele (despesas, moradores do mês, multas) serão apagados. Não dá para desfazer.',
+    message: 'O mês some de todas as telas da casa (fechamento, conferência, painel, histórico). Nada é apagado de verdade: o admin da plataforma consegue recuperar.',
     acceptProps: { label: 'Excluir mês', severity: 'danger' },
     rejectProps: { label: 'Cancelar', text: true },
     accept: async () => {
@@ -340,7 +440,7 @@ const adjustmentRows = computed(() =>
       <div class="actions">
         <MonthSwitcher :months="months" :model-value="period.referenceMonth" @update:model-value="switchMonth" />
         <Button label="Exportar" icon="pi pi-file-excel" severity="secondary" text @click="exportDialog = true" />
-        <Button v-if="isOpen" label="Excluir mês" icon="pi pi-trash" severity="danger" text @click="deleteMonth" />
+        <Button label="Excluir mês" icon="pi pi-trash" severity="danger" text @click="deleteMonth" />
         <Button label="Abrir mês" icon="pi pi-plus" severity="secondary" outlined @click="openDialog = true" />
       </div>
     </header>
@@ -437,6 +537,45 @@ const adjustmentRows = computed(() =>
     <section class="panel">
       <div class="panel-header">
         <div>
+          <h2>Compras dos moradores</h2>
+          <p>
+            O que os moradores lançaram no portal. Cada compra é uma despesa acima, paga pelo morador (adiantamento do aluguel). Remover
+            aqui tira das despesas e fica registrado com o motivo. Uma compra fora das despesas pode voltar com "Incluir neste mês".
+          </p>
+        </div>
+      </div>
+      <DataTable :value="monthPurchases" data-key="id" size="small" paginator :rows="10">
+        <template #empty>Nenhuma compra lançada pelos moradores neste mês.</template>
+        <Column field="description" header="Compra" />
+        <Column field="residentName" header="Morador" />
+        <Column header="Valor" class="col-money">
+          <template #body="{ data }">{{ formatCurrency(data.amount) }}</template>
+        </Column>
+        <Column header="Data">
+          <template #body="{ data }">{{ formatDate(data.purchasedOn) }}</template>
+        </Column>
+        <Column header="Situação">
+          <template #body="{ data }">
+            <Tag v-if="data.status === 'Included'" value="Nas despesas" severity="success" />
+            <Tag v-else-if="data.status === 'Pending'" :value="canInclude(data) ? 'Esperando' : 'Próximo mês'" severity="warn" />
+            <template v-else>
+              <Tag value="Fora das despesas" severity="secondary" />
+              <small v-if="data.removalReason" class="muted removal-reason">{{ data.removalReason }}</small>
+            </template>
+          </template>
+        </Column>
+        <Column header-style="width: 14rem">
+          <template #body="{ data }">
+            <Button v-if="canInclude(data)" label="Incluir neste mês" icon="pi pi-plus" size="small" text @click="includePurchase(data)" />
+            <Button v-if="data.status !== 'Removed' && (data.status === 'Pending' || isOpen)" label="Remover" size="small" text severity="danger" @click="askRemove(data)" />
+          </template>
+        </Column>
+      </DataTable>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
           <h2>Quanto cada um paga</h2>
           <p v-if="period.statementsArePreview">Prévia: muda conforme você edita as despesas.</p>
         </div>
@@ -493,9 +632,43 @@ const adjustmentRows = computed(() =>
           <Column field="roomName" header="Quarto" filter-field="roomName" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
         </Column>
-          <Column header="Nota" class="col-money" filter-field="_score" :show-filter-menu="false">
+          <Column v-if="usesScore" header="Nota" class="col-money" filter-field="_score" :show-filter-menu="false">
           <template #filter="{ filterModel, filterCallback }"><ColumnFilter :model="filterModel" :apply="filterCallback" /></template>
             <template #body="{ data }">{{ data.roomScore }}</template>
+          </Column>
+          <Column v-if="needsFixed" header="Valor fixo" class="col-money">
+            <template #body="{ data }">
+              <InputNumber
+                v-if="isOpen"
+                :model-value="data.fixedAmount"
+                mode="currency"
+                currency="BRL"
+                locale="pt-BR"
+                :min="0"
+                placeholder="Informe"
+                size="small"
+                :input-class="data.fixedAmount === null ? 'missing' : ''"
+                :aria-label="`Valor fixo de ${data.residentName}`"
+                @blur="(e: { value: string }) => saveSplit(data as Occupancy, 'fixedAmount', fromInput(e.value))"
+              />
+              <span v-else>{{ data.fixedAmount === null ? '—' : formatCurrency(data.fixedAmount) }}</span>
+            </template>
+          </Column>
+          <Column v-if="needsWeight" header="Peso" class="col-money">
+            <template #body="{ data }">
+              <InputNumber
+                v-if="isOpen"
+                :model-value="data.weight"
+                :min="0"
+                :max-fraction-digits="2"
+                locale="pt-BR"
+                placeholder="1"
+                size="small"
+                :aria-label="`Peso de ${data.residentName}`"
+                @blur="(e: { value: string }) => saveSplit(data as Occupancy, 'weight', fromInput(e.value))"
+              />
+              <span v-else>{{ data.weight ?? '—' }}</span>
+            </template>
           </Column>
           <Column v-if="isOpen" header-style="width: 3rem">
             <template #body="{ data }">
@@ -544,15 +717,40 @@ const adjustmentRows = computed(() =>
       </section>
     </div>
 
+
+    <Dialog v-model:visible="removeDialog" modal :header="removing ? `Remover ${removing.description}` : 'Remover compra'" :style="{ width: '28rem' }">
+      <form class="form-grid" @submit.prevent="confirmRemove">
+        <p class="muted">A compra sai da conta de {{ removing?.residentName }} e fica registrada como removida. O morador vê o motivo.</p>
+        <div class="field">
+          <label for="removal-reason">Motivo (opcional)</label>
+          <InputText id="removal-reason" v-model="removalReason" placeholder="Ex.: não é gasto da casa" fluid />
+        </div>
+      </form>
+      <template #footer>
+        <Button label="Cancelar" text @click="removeDialog = false" />
+        <Button label="Remover" severity="danger" :loading="busy" @click="confirmRemove" />
+      </template>
+    </Dialog>
+
     <section class="panel">
       <div class="panel-header">
         <div>
           <h2>Regras do rateio</h2>
-          <p>Valem só para este mês; o próximo copia daqui ao abrir.</p>
+          <p>Valem só para este mês; o próximo copia daqui ao abrir. Com valor fixo ou peso, informe o de cada um em "Moradores do mês".</p>
         </div>
       </div>
       <form class="add-row compact rules" @submit.prevent="saveRules">
-        <div class="field">
+        <div class="field rule">
+          <label for="rent-rule">Aluguel</label>
+          <Select v-model="rules.rentRule" input-id="rent-rule" :options="rentRuleOptions" option-label="label" option-value="value" :disabled="!isOpen" />
+          <small>{{ rentHint }}</small>
+        </div>
+        <div class="field rule">
+          <label for="bills-rule">Contas</label>
+          <Select v-model="rules.billsRule" input-id="bills-rule" :options="billsRuleOptions" option-label="label" option-value="value" :disabled="!isOpen" />
+          <small>{{ billsHint }}</small>
+        </div>
+        <div v-if="rules.rentRule === 'RoomScore'" class="field">
           <label for="shared-area">Área comum (dividida igual)</label>
           <InputNumber v-model="rules.sharedAreaPercent" input-id="shared-area" suffix=" %" :min="0" :max="100" :disabled="!isOpen" />
         </div>
@@ -612,9 +810,30 @@ const adjustmentRows = computed(() =>
   align-items: end;
 }
 
-.rules {
-  max-width: 40rem;
+.removal-reason {
+  display: block;
+}
+
+.add-row.compact.rules {
+  /* Labels and inputs line up across the row; the hints under the two selects hang below without pushing anything */
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  align-items: start;
+  gap: 0.75rem 1rem;
+  max-width: 64rem;
   margin-top: 0;
+}
+
+.rules .field small {
+  line-height: 1.35;
+}
+
+.rules > .p-button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+:deep(.missing) {
+  border-color: var(--owing);
 }
 
 @media (max-width: 900px) {

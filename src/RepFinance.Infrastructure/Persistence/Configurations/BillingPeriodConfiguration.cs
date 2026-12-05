@@ -15,7 +15,8 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
         builder.Property(b => b.Id).ValueGeneratedNever();
 
         builder.Property(b => b.ReferenceMonth).IsRequired();
-        builder.HasIndex(b => b.ReferenceMonth).IsUnique(); // one billing period per month
+        // One billing period per month, per house; a deleted month does not block opening it again
+        builder.HasIndex(RepFinanceDbContext.HouseIdColumn, nameof(BillingPeriod.ReferenceMonth)).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
 
         builder.Property(b => b.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(b => b.PublishedAt);
@@ -28,6 +29,8 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
         {
             settings.Property(s => s.SharedAreaShare).IsRequired();
             settings.Property(s => s.KittyPerResident).IsRequired();
+            settings.Property(s => s.RentRule).HasConversion<string>().HasMaxLength(20).IsRequired();
+            settings.Property(s => s.BillsRule).HasConversion<string>().HasMaxLength(20).IsRequired();
         });
 
         // Children with identity (they can be removed by Id) → their own tables.
@@ -63,6 +66,7 @@ internal sealed class BillingPeriodConfiguration : IEntityTypeConfiguration<Bill
             occupancy.Property(o => o.ResidentName).HasMaxLength(100).IsRequired();
             occupancy.Property(o => o.RoomName).HasMaxLength(100).IsRequired();
             occupancy.Property(o => o.RoomScore).IsRequired();
+            occupancy.Property(o => o.Weight).HasPrecision(9, 4);
         });
 
         builder.OwnsMany(b => b.Statements, statement =>

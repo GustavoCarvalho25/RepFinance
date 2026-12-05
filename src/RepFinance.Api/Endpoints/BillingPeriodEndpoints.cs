@@ -10,7 +10,7 @@ internal static class BillingPeriodEndpoints
 {
     public static IEndpointRouteBuilder MapBillingPeriodEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/billing-periods").WithTags("Billing periods");
+        var group = app.MapGroup("/billing-periods").WithTags("Billing periods");
 
         group.MapGet("/", async (BillingPeriodService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ListAsync(ct)))
@@ -23,7 +23,7 @@ internal static class BillingPeriodEndpoints
         group.MapPost("/", async (OpenBillingPeriodRequest request, BillingPeriodService service, CancellationToken ct) =>
             {
                 var period = await service.OpenAsync(request, ct);
-                return TypedResults.Created($"/api/billing-periods/{period.ReferenceMonth}", period);
+                return TypedResults.Created($"billing-periods/{period.ReferenceMonth}", period);
             })
             .WithSummary("Opens a new month (copies settings and occupancies from the previous one)");
 
@@ -42,6 +42,10 @@ internal static class BillingPeriodEndpoints
         group.MapPost("/{month}/occupancies", async (string month, AssignResidentRequest request, BillingPeriodService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.AssignResidentAsync(month, request, ct)))
             .WithSummary("Puts a resident in a room for this month");
+
+        group.MapPut("/{month}/occupancies/{residentId:guid}/split", async (string month, Guid residentId, OccupancySplitRequest request, BillingPeriodService service, CancellationToken ct) =>
+                TypedResults.Ok(await service.SetOccupancySplitAsync(month, residentId, request, ct)))
+            .WithSummary("A resident's fixed rent and/or weight for this month");
 
         group.MapDelete("/{month}/occupancies/{residentId:guid}", async (string month, Guid residentId, BillingPeriodService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.UnassignResidentAsync(month, residentId, ct)))
@@ -99,8 +103,8 @@ internal static class BillingPeriodEndpoints
                 TypedResults.Ok(await service.ReopenAsync(month, ct)))
             .WithSummary("Reopens a published month to fix a mistake");
 
-        group.MapGet("/{month}/whatsapp-message", async (string month, BillingPeriodService service, CancellationToken ct) =>
-                TypedResults.Text(await service.GetWhatsAppMessageAsync(month, ct)))
+        group.MapGet("/{month}/whatsapp-message", async (string month, BillingPeriodService service, CancellationToken ct, string? link = null) =>
+                TypedResults.Text(await service.GetWhatsAppMessageAsync(month, link, ct)))
             .WithSummary("Text ready to paste in the WhatsApp group");
 
         return app;

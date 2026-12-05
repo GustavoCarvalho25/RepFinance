@@ -6,13 +6,22 @@ using RepFinance.Domain.ValueObjects;
 namespace RepFinance.Domain.Services;
 
 /// <summary>
-/// The rule from the "3. Cálculo do Aluguel" tab, as a pure function:
+/// Splits a month among its residents, as a pure function. Each house chooses how
+/// (<see cref="BillingSettings.RentRule"/> and <see cref="BillingSettings.BillsRule"/>):
 ///
-///   shared area  = rent × SharedAreaShare ÷ number of residents
-///   room         = rent × (1 − SharedAreaShare) × (room score ÷ sum of occupied room scores) ÷ people in the room
-///   expenses     = (all non-rent expenses) ÷ number of residents
-///   subtotal     = shared area + room + expenses   (cents allocated by <see cref="CentAllocator"/>)
-///   amount due   = subtotal + kitty + fines − reimbursements − discounts
+/// Rent:
+///   RoomScore = rent × SharedAreaShare ÷ residents  +  rent × (1 − SharedAreaShare) × (room score ÷ occupied scores) ÷ people in the room
+///               (the "3. Cálculo do Aluguel" tab of the república)
+///   Equal     = rent ÷ residents
+///   Fixed     = each resident's fixed amount (a house rented by the room; the rent expense itself does not matter)
+///   Weight    = rent × (resident's weight ÷ sum of weights)
+/// Bills (everything that is not rent):
+///   Equal     = bills ÷ residents
+///   Weight    = bills × (resident's weight ÷ sum of weights)
+///   Included  = nothing (already in the rent; the house covers them)
+///
+///   subtotal   = rent part + bills part   (cents allocated by <see cref="CentAllocator"/>)
+///   amount due = subtotal + kitty + fines − reimbursements − discounts
 ///
 /// Pure = same input always gives the same output and nothing is read or written elsewhere,
 /// which is what makes it trivial to test against the spreadsheet.
@@ -30,35 +39,83 @@ public static class RentCalculator
             .OrderBy(o => o.ResidentName, StringComparer.Ordinal)
             .ThenBy(o => o.ResidentId)
             .ToList();
-        var residentCount = occupancies.Count;
 
-        var sharedAreaPool = input.Rent * input.Settings.SharedAreaShare.Fraction;
-        var roomPool = input.Rent - sharedAreaPool;
-
-        var sharedAreaPerResident = sharedAreaPool / residentCount;
-        var expensesPerResident = input.SharedExpenses / residentCount;
-        var roomSharePerResident = CalculateRoomSharePerResident(occupancies, roomPool);
+        var settings = input.Settings;
+        var rent = RentParts(occupancies, input.Rent, settings);
+        var bills = BillParts(occupancies, input.SharedExpenses, settings.BillsRule);
 
         var exactSubtotals = occupancies
-            .Select(o => (sharedAreaPerResident + roomSharePerResident[o.RoomId] + expensesPerResident).Amount)
+            .Select(o => (rent[o.ResidentId].SharedArea + rent[o.ResidentId].Room + bills[o.ResidentId]).Amount)
             .ToList();
 
-        var subtotals = CentAllocator.Allocate(input.Rent + input.SharedExpenses, exactSubtotals);
+        // What the residents pay in total: the rent (or the sum of the fixed amounts) plus the bills they share
+        var rentCharged = settings.RentRule == RentSplitRule.Fixed
+            ? occupancies.Sum(o => o.FixedAmount ?? Money.Zero)
+            : input.Rent;
+        var billsCharged = settings.BillsRule == BillsSplitRule.Included ? Money.Zero : input.SharedExpenses;
+
+        var subtotals = CentAllocator.Allocate(rentCharged + billsCharged, exactSubtotals);
 
         return occupancies
             .Select((occupancy, index) => new ResidentStatement(
                 ResidentId: occupancy.ResidentId,
                 ResidentName: occupancy.ResidentName,
                 RoomName: occupancy.RoomName,
-                SharedAreaShare: sharedAreaPerResident.RoundToCents(),
-                RoomShare: roomSharePerResident[occupancy.RoomId].RoundToCents(),
-                ExpensesShare: expensesPerResident.RoundToCents(),
+                SharedAreaShare: rent[occupancy.ResidentId].SharedArea.RoundToCents(),
+                RoomShare: rent[occupancy.ResidentId].Room.RoundToCents(),
+                ExpensesShare: bills[occupancy.ResidentId].RoundToCents(),
                 RentSubtotal: subtotals[index],
-                Kitty: input.Settings.KittyPerResident,
+                Kitty: settings.KittyPerResident,
                 Fines: SumAdjustments(input.Adjustments, occupancy.ResidentId, AdjustmentType.Fine),
                 Reimbursements: input.ReimbursementsByResident.GetValueOrDefault(occupancy.ResidentId, Money.Zero),
                 Discounts: SumAdjustments(input.Adjustments, occupancy.ResidentId, AdjustmentType.Discount)))
             .ToList();
+    }
+
+    /// <summary>Each resident's part of the rent, split in "common areas" and "room" (only RoomScore has both).</summary>
+    private static Dictionary<Guid, (Money SharedArea, Money Room)> RentParts(List<Occupancy> occupancies, Money rent, BillingSettings settings)
+    {
+        var count = occupancies.Count;
+        switch (settings.RentRule)
+        {
+            case RentSplitRule.Equal:
+                return occupancies.ToDictionary(o => o.ResidentId, _ => (rent / count, Money.Zero));
+
+            case RentSplitRule.Fixed:
+                // Missing amounts count as zero in the preview; publishing asks for them
+                return occupancies.ToDictionary(o => o.ResidentId, o => (Money.Zero, o.FixedAmount ?? Money.Zero));
+
+            case RentSplitRule.Weight:
+                var shares = WeightShares(occupancies);
+                return occupancies.ToDictionary(o => o.ResidentId, o => (Money.Zero, rent * shares[o.ResidentId]));
+
+            default:
+                var sharedAreaPool = rent * settings.SharedAreaShare.Fraction;
+                var sharedAreaPerResident = sharedAreaPool / count;
+                var roomShare = CalculateRoomSharePerResident(occupancies, rent - sharedAreaPool);
+                return occupancies.ToDictionary(o => o.ResidentId, o => (sharedAreaPerResident, roomShare[o.RoomId]));
+        }
+    }
+
+    private static Dictionary<Guid, Money> BillParts(List<Occupancy> occupancies, Money bills, BillsSplitRule rule)
+    {
+        switch (rule)
+        {
+            case BillsSplitRule.Included:
+                return occupancies.ToDictionary(o => o.ResidentId, _ => Money.Zero);
+            case BillsSplitRule.Weight:
+                var shares = WeightShares(occupancies);
+                return occupancies.ToDictionary(o => o.ResidentId, o => bills * shares[o.ResidentId]);
+            default:
+                return occupancies.ToDictionary(o => o.ResidentId, _ => bills / occupancies.Count);
+        }
+    }
+
+    /// <summary>Weight ÷ sum of weights. Someone without a weight counts as 1 in the preview; publishing asks for it.</summary>
+    private static Dictionary<Guid, decimal> WeightShares(List<Occupancy> occupancies)
+    {
+        var total = occupancies.Sum(o => o.Weight ?? 1m);
+        return occupancies.ToDictionary(o => o.ResidentId, o => (o.Weight ?? 1m) / total);
     }
 
     private static Dictionary<Guid, Money> CalculateRoomSharePerResident(List<Occupancy> occupancies, Money roomPool)

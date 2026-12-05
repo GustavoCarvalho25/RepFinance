@@ -14,6 +14,9 @@ public sealed class Resident : Entity, IAggregateRoot
     /// </summary>
     public string? StatementName { get; private set; }
 
+    /// <summary>The account this resident signs in with (portal), after accepting an invite. Null = no access.</summary>
+    public Guid? UserId { get; private set; }
+
     public Resident(string name)
     {
         Name = Guard.Against.NullOrWhiteSpace(name, nameof(name)).Trim();
@@ -33,4 +36,13 @@ public sealed class Resident : Entity, IAggregateRoot
     public void Deactivate() => IsActive = false;
 
     public void Reactivate() => IsActive = true;
+
+    public void LinkAccount(Guid userId)
+    {
+        Guard.Against.Default(userId, nameof(userId));
+        UserId = userId;
+    }
+
+    /// <summary>The account no longer signs in as this resident (the account itself stays).</summary>
+    public void UnlinkAccount() => UserId = null;
 }

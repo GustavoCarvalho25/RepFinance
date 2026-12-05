@@ -21,10 +21,10 @@ public class SpreadsheetExportTests(ApiFactory factory) : ApiTestBase(factory)
 
         // Assert: a real .xlsx that our own reader opens
         response.EnsureSuccessStatusCode();
-        response.Content.Headers.ContentDisposition!.FileName.Should().Contain("repfinance-2026-08-a-2026-09.xlsx");
+        response.Content.Headers.ContentDisposition!.FileName.Should().Contain("divo-2026-08-a-2026-09.xlsx");
         await using var stream = await response.Content.ReadAsStreamAsync();
         var sheets = factory.Services.GetRequiredService<ISpreadsheetReader>().Read(stream);
-        sheets.Select(s => s.Name).Should().Equal("1. Fluxo de Caixa", "2. Contas do Mês", "4. Controle de Pagamentos");
+        sheets.Select(s => s.Name).Should().Equal("Fluxo de Caixa", "Contas do Mês", "Controle de Pagamentos");
 
         // Tab 2: one row per month; "Arrecadado" only once the month is closed
         var bills = sheets[1];

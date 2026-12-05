@@ -8,7 +8,7 @@ namespace RepFinance.Api.Tests.Application;
 public class WhatsAppMessageFormatterTests
 {
     [Fact]
-    public void Format_ShouldListEveryoneAlphabeticallyWithDetails()
+    public void Format_ShouldListEveryoneAlphabetically_WithTheAmountOnly_AndTheLink()
     {
         // Arrange
         ResidentStatement[] statements =
@@ -19,7 +19,8 @@ public class WhatsAppMessageFormatterTests
         ];
 
         // Act
-        var message = WhatsAppMessageFormatter.Format(new ReferenceMonth(2026, 9), new Money(6475.16m), statements);
+        var message = WhatsAppMessageFormatter.Format(new ReferenceMonth(2026, 9), new Money(6475.16m), statements,
+            hasPix: true, appUrl: "https://app.exemplo.com/c/1/minha-conta");
 
         // Assert
         message.Should().Be(
@@ -28,9 +29,12 @@ public class WhatsAppMessageFormatterTests
 
             Total das contas: R$ 6.475,16
 
-            • Chedder: R$ 474,12 (multa de R$ 10,00; reembolso de R$ 7,44)
+            • Chedder: R$ 474,12
             • Oscar: R$ 545,09
-            • Tonny: R$ 271,96 (reembolso de R$ 235,10)
+            • Tonny: R$ 271,96
+
+            Os detalhes de cada um e o Pix com QR Code e o valor exato estão no Divo. É só entrar e pagar:
+            https://app.exemplo.com/c/1/minha-conta
             """.ReplaceLineEndings(Environment.NewLine));
     }
 
@@ -44,7 +48,17 @@ public class WhatsAppMessageFormatterTests
         var message = WhatsAppMessageFormatter.Format(new ReferenceMonth(2026, 11), new Money(5000m), statements);
 
         // Assert: 400 + 10 (kitty) − 460 = −50
-        message.Should().Contain("• Tonny: recebe R$ 50,00 (reembolso de R$ 460,00)");
+        message.Should().Contain("• Tonny: recebe R$ 50,00").And.NotContain("reembolso");
+    }
+
+    [Fact]
+    public void Format_WithoutPix_DoesNotPromiseAQrCode()
+    {
+        ResidentStatement[] statements = [Statement("Ana", subtotal: 500m)];
+
+        var message = WhatsAppMessageFormatter.Format(new ReferenceMonth(2026, 11), new Money(900m), statements);
+
+        message.Should().EndWith("Os detalhes de cada um estão no Divo:").And.NotContain("QR Code");
     }
 
     private static ResidentStatement Statement(string name, decimal subtotal, decimal fines = 0m, decimal reimbursements = 0m) =>

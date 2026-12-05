@@ -8,7 +8,7 @@ internal static class SettingsEndpoints
 {
     public static IEndpointRouteBuilder MapSettingsEndpoints(this IEndpointRouteBuilder app)
     {
-        var recurring = app.MapGroup("/api/recurring-expenses").WithTags("Recurring expenses");
+        var recurring = app.MapGroup("/recurring-expenses").WithTags("Recurring expenses");
 
         recurring.MapGet("/", async (RecurringExpenseService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ListAsync(ct)))
@@ -17,7 +17,7 @@ internal static class SettingsEndpoints
         recurring.MapPost("/", async (SaveRecurringExpenseRequest request, RecurringExpenseService service, CancellationToken ct) =>
             {
                 var expense = await service.CreateAsync(request, ct);
-                return TypedResults.Created($"/api/recurring-expenses/{expense.Id}", expense);
+                return TypedResults.Created($"recurring-expenses/{expense.Id}", expense);
             })
             .WithSummary("Creates a recurring expense");
 
@@ -32,7 +32,7 @@ internal static class SettingsEndpoints
             })
             .WithSummary("Deletes a recurring expense");
 
-        var rules = app.MapGroup("/api/import-rules").WithTags("Import rules");
+        var rules = app.MapGroup("/import-rules").WithTags("Import rules");
 
         rules.MapGet("/", async (ImportRuleService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ListAsync(ct)))
@@ -41,7 +41,7 @@ internal static class SettingsEndpoints
         rules.MapPost("/", async (SaveImportRuleRequest request, ImportRuleService service, CancellationToken ct) =>
             {
                 var rule = await service.CreateAsync(request, ct);
-                return TypedResults.Created($"/api/import-rules/{rule.Id}", rule);
+                return TypedResults.Created($"import-rules/{rule.Id}", rule);
             })
             .WithSummary("Creates a rule: lines containing the pattern get the category");
 

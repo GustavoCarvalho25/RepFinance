@@ -99,7 +99,7 @@ function dotState(balance: number, amountDue: number) {
 }
 
 .awaiting {
-  background: var(--jabuticaba);
+  background: var(--brand-strong);
   color: #fff;
 }
 
@@ -169,7 +169,7 @@ function dotState(balance: number, amountDue: number) {
 .awaiting :deep(.p-button) {
   background: #fff;
   border-color: #fff;
-  color: var(--jabuticaba);
+  color: var(--brand-strong);
 }
 
 @media (max-width: 900px) {

@@ -6,7 +6,7 @@ internal static class ResidentEndpoints
 {
     public static IEndpointRouteBuilder MapResidentEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/residents").WithTags("Residents");
+        var group = app.MapGroup("/residents").WithTags("Residents");
 
         group.MapGet("/", async (ResidentService service, CancellationToken ct, bool onlyActive = false) =>
                 TypedResults.Ok(await service.ListAsync(onlyActive, ct)))
@@ -19,7 +19,7 @@ internal static class ResidentEndpoints
         group.MapPost("/", async (CreateResidentRequest request, ResidentService service, CancellationToken ct) =>
             {
                 var resident = await service.CreateAsync(request, ct);
-                return TypedResults.Created($"/api/residents/{resident.Id}", resident);
+                return TypedResults.Created($"residents/{resident.Id}", resident);
             })
             .WithSummary("Registers a new resident");
 
