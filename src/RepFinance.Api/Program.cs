@@ -26,7 +26,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("RepFinance")
     ?? throw new InvalidOperationException("Connection string 'RepFinance' was not found.");
 
-builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddInfrastructure(connectionString, builder.Configuration.GetSection("Email").Get<RepFinance.Infrastructure.Email.EmailOptions>());
 
 // Who is calling and which house: one object per request, filled by RequestContextMiddleware
 builder.Services.AddScoped<RequestContext>();

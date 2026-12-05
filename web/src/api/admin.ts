@@ -67,6 +67,9 @@ export const adminApi = {
   async block(userId: string) {
     return (await http.post<AdminUser>(`/api/admin/users/${userId}/block`)).data
   },
+  async resetLink(userId: string) {
+    return (await http.post<{ link: string }>(`/api/admin/users/${userId}/reset-link`)).data
+  },
   async setPlatformAdmin(userId: string, isPlatformAdmin: boolean) {
     return (await http.put<AdminUser>(`/api/admin/users/${userId}/platform-admin`, { isPlatformAdmin })).data
   },

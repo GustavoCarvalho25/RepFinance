@@ -20,7 +20,7 @@ internal static class InsightsEndpoints
                 return TypedResults.File(file.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
             })
             .WithTags("Exports")
-            .WithSummary("Months laid out like tabs 1, 2 and 4 of the old spreadsheet, to copy and paste there (.xlsx)");
+            .WithSummary("Months as three history sheets: cash flow, bills of the month and payments per resident (.xlsx)");
 
         app.MapGet("/expenses/descriptions", async (ExpenseCatalogService service, CancellationToken ct) =>
                 TypedResults.Ok(await service.ListAsync(ct)))
