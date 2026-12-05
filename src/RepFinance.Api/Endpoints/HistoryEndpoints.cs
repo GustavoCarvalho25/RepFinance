@@ -29,6 +29,30 @@ internal static class HistoryEndpoints
                 TypedResults.Ok(await service.GetMonthAsync(month, ct)))
             .WithSummary("Every line that moved (or did not move) money in a month");
 
+        // The RepFin template: any house fills in a plain Excel file with its history
+        var template = app.MapGroup("/imports/template").WithTags("Import").DisableAntiforgery();
+
+        template.MapGet("/", (TemplateImportService service) =>
+            {
+                var file = service.Template();
+                return TypedResults.File(file.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.FileName);
+            })
+            .WithSummary("The empty import template, with instructions (.xlsx)");
+
+        template.MapPost("/preview", async (IFormFile file, TemplateImportService service, CancellationToken ct) =>
+            {
+                await using var stream = file.OpenReadStream();
+                return TypedResults.Ok(await service.PreviewAsync(stream, ct));
+            })
+            .WithSummary("Reads a filled template and shows what would be imported (nothing is saved)");
+
+        template.MapPost("/", async (IFormFile file, TemplateImportService service, CancellationToken ct) =>
+            {
+                await using var stream = file.OpenReadStream();
+                return TypedResults.Ok(await service.ImportAsync(stream, ct));
+            })
+            .WithSummary("Imports the months of a filled template that do not exist yet");
+
         var imports = app.MapGroup("/imports/spreadsheet").WithTags("Import").DisableAntiforgery();
 
         imports.MapPost("/preview", async (IFormFile file, HistoryImportService service, CancellationToken ct) =>
